@@ -73,10 +73,10 @@ Arraste `Disk Janitor.app` pra `/Applications/` e abra pelo Launchpad ou Spotlig
 ### 1. Diagnóstico
 Ao abrir, você vê o **gauge do disco** (usado/livre/porcentagem, com cor por saturação) e um grid de categorias.
 
-- Clique **"Escanear categorias seguras"** pra rodar todas as 🟢 em paralelo.
+- Clique **"Escanear tudo"** pra rodar todas as categorias em paralelo (escanear é só leitura).
 - Ou clique **"Escanear"** dentro de um card específico.
 
-Categorias 🟡 e 🔴 **nunca rodam sem sua ação explícita**.
+Nenhuma limpeza roda sem sua ação explícita — e sempre passa pelo preview.
 
 ### 2. Explorar uma categoria
 Clique **"Ver"** num card com resultados. A tela mostra:

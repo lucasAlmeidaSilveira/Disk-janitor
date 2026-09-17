@@ -25,7 +25,7 @@ type ScanState = {
   refreshDisk: () => Promise<void>
   refreshHistory: () => Promise<void>
   runScan: (categoryId: string) => Promise<void>
-  runAllSafeScans: () => Promise<void>
+  runAllScans: () => Promise<void>
   cleanCategory: (categoryId: string, itemIds: string[]) => Promise<CleanupResult>
   ingestProgress: (progress: CleanupProgress) => void
   openCategory: (id: string) => void
@@ -85,9 +85,8 @@ export const useScanStore = create<ScanState>((set, get) => ({
     }
   },
 
-  runAllSafeScans: async () => {
-    const safeIds = get().categories.filter((c) => c.tier === 'safe').map((c) => c.id)
-    await Promise.all(safeIds.map((id) => get().runScan(id)))
+  runAllScans: async () => {
+    await Promise.all(get().categories.map((c) => get().runScan(c.id)))
   },
 
   cleanCategory: async (categoryId, itemIds) => {

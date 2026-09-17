@@ -15,7 +15,7 @@ export function Dashboard() {
   const loadingIds = useScanStore((s) => s.loadingCategoryIds)
   const refreshDisk = useScanStore((s) => s.refreshDisk)
   const runScan = useScanStore((s) => s.runScan)
-  const runAllSafeScans = useScanStore((s) => s.runAllSafeScans)
+  const runAllScans = useScanStore((s) => s.runAllScans)
   const openCategory = useScanStore((s) => s.openCategory)
   const toggleHistory = useScanStore((s) => s.toggleHistory)
 
@@ -23,7 +23,7 @@ export function Dashboard() {
     () => Object.values(scans).reduce((sum, r) => sum + r.totalBytes, 0),
     [scans]
   )
-  const anySafeLoading = categories.some((c) => c.tier === 'safe' && loadingIds.has(c.id))
+  const anyLoading = loadingIds.size > 0
 
   return (
     <div className="flex h-full flex-col">
@@ -46,9 +46,9 @@ export function Dashboard() {
             <RefreshCw className={diskLoading ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} />
             Atualizar disco
           </Button>
-          <Button size="sm" onClick={runAllSafeScans} disabled={anySafeLoading}>
+          <Button size="sm" onClick={runAllScans} disabled={anyLoading}>
             <Sparkles className="h-4 w-4" />
-            Escanear categorias seguras
+            Escanear tudo
           </Button>
         </div>
       </header>
