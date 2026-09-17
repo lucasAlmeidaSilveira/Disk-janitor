@@ -8,7 +8,7 @@ import {
   DialogTitle,
 } from './ui/dialog'
 import { Button } from './ui/button'
-import { formatBytes } from '@renderer/lib/format'
+import { formatBytes, formatPath } from '@renderer/lib/format'
 
 type PreviewDialogProps = {
   open: boolean
@@ -36,10 +36,12 @@ export function PreviewDialog({ open, items, onCancel, onConfirm }: PreviewDialo
             {items.map((item) => (
               <li key={item.id} className="flex items-center justify-between gap-3 px-4 py-2">
                 <div className="min-w-0">
-                  <p className="truncate font-medium">{item.label}</p>
-                  <p className="truncate font-mono text-xs text-muted-foreground">{item.path}</p>
+                  <p className="break-words font-medium">{item.label}</p>
+                  <p className="break-all font-mono text-xs text-muted-foreground">
+                    {formatPath(item.path)}
+                  </p>
                 </div>
-                <span className="font-mono text-sm tabular-nums">{formatBytes(item.bytes)}</span>
+                <span className="shrink-0 font-mono text-sm tabular-nums">{formatBytes(item.bytes)}</span>
               </li>
             ))}
           </ul>

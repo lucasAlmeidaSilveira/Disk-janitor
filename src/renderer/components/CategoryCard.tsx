@@ -4,6 +4,7 @@ import {
   Container,
   Download,
   FileSearch,
+  Ghost,
   Globe,
   Image as ImageIcon,
   Layers,
@@ -26,6 +27,7 @@ const ICONS = {
   download: Download,
   app: AppWindow,
   file: FileSearch,
+  ghost: Ghost,
 } as const
 
 type CategoryCardProps = {

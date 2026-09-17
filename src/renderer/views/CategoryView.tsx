@@ -7,7 +7,7 @@ import { Checkbox } from '@renderer/components/ui/checkbox'
 import { CleanupBar } from '@renderer/components/CleanupBar'
 import { PreviewDialog } from '@renderer/components/PreviewDialog'
 import { SafetyBadge } from '@renderer/components/SafetyBadge'
-import { formatBytes, formatDate } from '@renderer/lib/format'
+import { formatBytes, formatDate, formatPath } from '@renderer/lib/format'
 import { useScanStore } from '@renderer/store/scan.store'
 import { useSelectionStore } from '@renderer/store/selection.store'
 
@@ -189,10 +189,10 @@ function ItemTable({
 }: ItemTableProps) {
   return (
     <div className="overflow-hidden rounded-xl border border-border/60 bg-card/60">
-      <table className="w-full text-sm">
+      <table className="w-full table-fixed text-sm">
         <thead className="border-b border-border/60 text-xs uppercase tracking-wide text-muted-foreground">
           <tr>
-            <th className="px-4 py-3 text-left font-medium">
+            <th className="w-12 px-4 py-3 text-left font-medium">
               <Checkbox
                 aria-label="Selecionar todos"
                 checked={allSelected ? true : someSelected ? 'indeterminate' : false}
@@ -200,9 +200,9 @@ function ItemTable({
                 disabled={cleanableItems.length === 0}
               />
             </th>
-            <th className="px-4 py-3 text-left font-medium">Item</th>
+            <th className="w-[38%] px-4 py-3 text-left font-medium">Item</th>
             <th className="px-4 py-3 text-left font-medium">Caminho</th>
-            <th className="px-4 py-3 text-right font-medium">Tamanho</th>
+            <th className="w-28 px-4 py-3 text-right font-medium">Tamanho</th>
           </tr>
         </thead>
         <tbody>
@@ -223,13 +223,15 @@ function ItemTable({
                   />
                 </td>
                 <td className="px-4 py-3">
-                  <div className="font-medium">{item.label}</div>
+                  <div className="break-words font-medium">{item.label}</div>
                   {item.note && (
-                    <div className="mt-0.5 text-xs text-muted-foreground">{item.note}</div>
+                    <div className="mt-0.5 break-words text-xs text-muted-foreground">{item.note}</div>
                   )}
                 </td>
-                <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{item.path}</td>
-                <td className="px-4 py-3 text-right font-mono font-medium tabular-nums">
+                <td className="break-all px-4 py-3 font-mono text-xs text-muted-foreground">
+                  {formatPath(item.path)}
+                </td>
+                <td className="whitespace-nowrap px-4 py-3 text-right font-mono font-medium tabular-nums">
                   {formatBytes(item.bytes)}
                 </td>
               </tr>

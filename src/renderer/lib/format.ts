@@ -18,6 +18,10 @@ const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
   timeStyle: 'short',
 })
 
+export function formatPath(path: string): string {
+  return path.replace(/^\/Users\/[^/]+(?=\/|$)/, '~')
+}
+
 export function formatDate(iso: string | undefined): string {
   if (!iso) return '—'
   return dateFormatter.format(new Date(iso))

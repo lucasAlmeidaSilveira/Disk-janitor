@@ -2,6 +2,7 @@ import { readdir } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import type { CategoryMeta, ScanItem } from '@shared/ipc-contract'
 import { cleanAppCache, measureAppCache, type AppCacheTarget } from '../infra/appCaches'
+import { scanAppLeftovers } from '../infra/appLeftovers'
 import { scanUnusedApps } from '../infra/apps'
 import { pruneDocker, readDockerState } from '../infra/docker'
 import { scanOldInstallers } from '../infra/downloads'
@@ -287,6 +288,18 @@ const CATEGORIES: Category[] = [
       icon: 'app',
     },
     scan: async () => ({ items: await scanUnusedApps(), errors: [] }),
+    cleanItem: (item) => trashPath(item.path),
+  },
+  {
+    meta: {
+      id: 'app-leftovers',
+      label: 'Restos de apps removidos',
+      description:
+        'Caches, preferências e dados de apps que não estão mais instalados. Helpers de apps ativos e ferramentas de linha de comando podem aparecer — revise.',
+      tier: 'review',
+      icon: 'ghost',
+    },
+    scan: async () => ({ items: await scanAppLeftovers(), errors: [] }),
     cleanItem: (item) => trashPath(item.path),
   },
   {

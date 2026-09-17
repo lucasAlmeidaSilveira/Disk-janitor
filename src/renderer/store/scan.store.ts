@@ -1,3 +1,4 @@
+import { toast } from 'sonner'
 import { create } from 'zustand'
 import type {
   CategoryMeta,
@@ -73,6 +74,10 @@ export const useScanStore = create<ScanState>((set, get) => ({
     try {
       const result = await window.janitor.scanCategory(categoryId)
       set((state) => ({ scans: { ...state.scans, [categoryId]: result } }))
+    } catch (err) {
+      toast.error('Falha ao escanear', {
+        description: err instanceof Error ? err.message : String(err),
+      })
     } finally {
       const next = new Set(get().loadingCategoryIds)
       next.delete(categoryId)

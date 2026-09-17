@@ -36,7 +36,7 @@
 
 Resolve o problema clássico de "onde foi meu espaço em disco?" e permite limpar **com confiança**:
 
-- **Diagnóstico por categoria** — caches de browsers, ferramentas de dev, Docker, wallpapers, apps não usados, arquivos grandes...
+- **Diagnóstico por categoria** — caches de browsers, ferramentas de dev, Docker, wallpapers, apps não usados, restos de apps removidos, arquivos grandes...
 - **Tiers de segurança** — cada categoria é marcada como 🟢 safe, 🟡 caution ou 🔴 review
 - **Preview obrigatório** — nada é apagado sem você ver a lista final e confirmar
 - **Lixeira, sempre** — todos os deletes vão pra Lixeira do macOS; restauráveis enquanto ela não for esvaziada
@@ -125,6 +125,7 @@ Abra a **Lixeira** do macOS → botão direito no item → **Colocar de volta**.
 | Categoria | O que faz |
 |---|---|
 | **Apps não abertos há tempos** | `/Applications/*.app` sem uso há mais de 180 dias (via `mdls -name kMDItemLastUsedDate`) |
+| **Restos de apps removidos** | Entradas em `~/Library/{Application Support, Caches, Containers, Group Containers, Preferences, Saved Application State, HTTPStorages, WebKit, Cookies, LaunchAgents}` cujo bundle id / nome não casa com nenhum `.app` instalado (descobertos via `mdfind` + `/Applications`, `~/Applications`, `/System/Applications`; `CFBundleIdentifier`/`CFBundleName` lidos do `Info.plist`). Ignora namespace `com.apple.*`; Launch Agents só entram se o programa apontado não existe mais. Helpers de apps instalados podem aparecer — por isso é review. |
 | **Arquivos grandes** | Top 30 arquivos > 500 MB no `$HOME` (via `mdfind`), excluindo `node_modules/`, `.git/`, envs virtuais, bundles (`*.app`, `*.photoslibrary`, etc.), `Library/Containers/com.docker.docker/` e `Library/CloudStorage/` |
 
 ---
