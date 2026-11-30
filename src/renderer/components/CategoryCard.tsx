@@ -2,6 +2,7 @@ import {
   AppWindow,
   Bug,
   ChevronRight,
+  Cloud,
   Container,
   Download,
   FileSearch,
@@ -10,7 +11,9 @@ import {
   Image as ImageIcon,
   Layers,
   Loader2,
+  Package,
   RefreshCw,
+  Server,
   Terminal,
 } from 'lucide-react'
 import type { CategoryMeta, ScanResult } from '@shared/ipc-contract'
@@ -30,6 +33,9 @@ const ICONS = {
   file: FileSearch,
   ghost: Ghost,
   bug: Bug,
+  server: Server,
+  cloud: Cloud,
+  package: Package,
 } as const
 
 type CategoryCardProps = {

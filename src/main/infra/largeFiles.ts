@@ -14,7 +14,7 @@ const SKIP_PATTERNS: RegExp[] = [
   /\/\.venv\//,
   /\/venv\//,
   /\/__pycache__\//,
-  /\/\.(app|photoslibrary|musiclibrary|imovielibrary|framework|bundle|kext|pkg)\//i,
+  /\.(app|photoslibrary|musiclibrary|imovielibrary|framework|bundle|kext|pkg)\//i,
   /\/Library\/Containers\/com\.docker\.docker\//,
   /\/Library\/CloudStorage\//,
 ]

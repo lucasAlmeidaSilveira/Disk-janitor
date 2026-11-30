@@ -11,7 +11,9 @@ import { scanCrashStores } from '../infra/crashReports'
 import { pruneDocker, readDockerState } from '../infra/docker'
 import { scanOldInstallers } from '../infra/downloads'
 import { measurePath } from '../infra/du'
+import { evictWhatsAppBackup, listWhatsAppBackups, WHATSAPP_CONTAINER_DIR } from '../infra/icloud'
 import { scanLargeFiles } from '../infra/largeFiles'
+import { scanStaleNodeModules } from '../infra/nodeModules'
 import { listUpdaterCaches } from '../infra/updaterCaches'
 import { listInactiveWallpapers } from '../infra/wallpaper'
 import { expandPath } from './safety'
@@ -123,7 +125,34 @@ const WALLPAPER_TARGET = {
   note: 'Vídeos de wallpapers dinâmicos. O wallpaper ativo fica de fora da contagem e da limpeza.',
 } satisfies Target
 
+const VM_IMAGE_TARGETS: Target[] = [
+  {
+    id: 'claude-vm',
+    label: 'Claude — VM do Cowork',
+    path: '~/Library/Application Support/Claude/vm_bundles/claudevm.bundle',
+    note: 'Imagem Linux do modo Cowork/agente local. O Claude baixa de novo quando esse modo for usado.',
+  },
+]
+
+const WHATSAPP_BACKUP_NOTE =
+  'Nada vai para a Lixeira: só a cópia baixada no Mac é liberada e o backup continua no iCloud. Com "Otimizar Armazenamento do Mac" desligado, o iCloud baixa tudo de novo.'
+
 const cleanChildren = (item: ScanItem) => trashChildren(item.path)
+
+const scanWhatsAppBackups = async (): Promise<ScanOutput> => ({
+  items: (await listWhatsAppBackups()).map(
+    (backup): ScanItem => ({
+      id: `whatsapp-backup:${backup.account}`,
+      label: `Backup do WhatsApp — ${backup.account}`,
+      path: backup.path,
+      kind: 'directory',
+      bytes: backup.bytes,
+      cleanable: true,
+      note: WHATSAPP_BACKUP_NOTE,
+    })
+  ),
+  errors: [],
+})
 
 const listUpdaterTargets = async (): Promise<Target[]> =>
   (await listUpdaterCaches()).map(({ app, path }) => ({
@@ -302,10 +331,12 @@ const scanLargeFilesDeduped = async (): Promise<ScanOutput> => {
   ])
   const installers = new Set(oldInstallers.map((item) => item.path))
   const coveredElsewhere = [
-    ...[...BROWSER_TARGETS, ...DEV_TARGETS, WALLPAPER_TARGET, ...updaters].map((target) =>
-      expandPath(target.path)
+    ...[...BROWSER_TARGETS, ...DEV_TARGETS, ...VM_IMAGE_TARGETS, WALLPAPER_TARGET, ...updaters].map(
+      (target) => expandPath(target.path)
     ),
-    ...appCaches.flatMap((target) => cacheSubpaths(target.base)),
+    // trashing a file inside the iCloud container would delete the backup from iCloud itself
+    expandPath(WHATSAPP_CONTAINER_DIR),
+    ...(await Promise.all(appCaches.map((target) => cacheSubpaths(target.base)))).flat(),
   ].map((directory) => directory + '/')
 
   return scanLargeFiles(
@@ -414,6 +445,30 @@ const CATEGORIES: Category[] = [
   },
   {
     meta: {
+      id: 'vm-images',
+      label: 'Imagens de VM de apps',
+      description:
+        'Máquinas virtuais que apps baixam para rodar agentes locais (Cowork do Claude). O app baixa de novo quando precisar.',
+      tier: 'caution',
+      icon: 'server',
+    },
+    scan: () => measureTargets(VM_IMAGE_TARGETS),
+    cleanItem: (item) => trashPath(item.path),
+  },
+  {
+    meta: {
+      id: 'whatsapp-icloud-backup',
+      label: 'Backup do WhatsApp no iCloud',
+      description:
+        'Cópia local do backup do WhatsApp do iPhone, baixada pelo iCloud Drive. Libera só o espaço no Mac — o backup continua no iCloud.',
+      tier: 'caution',
+      icon: 'cloud',
+    },
+    scan: scanWhatsAppBackups,
+    cleanItem: (item) => evictWhatsAppBackup(item.path),
+  },
+  {
+    meta: {
       id: 'old-downloads',
       label: 'Downloads antigos',
       description: 'Instaladores (.dmg, .pkg, .zip, .iso) em ~/Downloads com mais de 30 dias.',
@@ -421,6 +476,18 @@ const CATEGORIES: Category[] = [
       icon: 'download',
     },
     scan: async () => ({ items: await scanOldInstallers(), errors: [] }),
+    cleanItem: (item) => trashPath(item.path),
+  },
+  {
+    meta: {
+      id: 'stale-node-modules',
+      label: 'node_modules de projetos parados',
+      description:
+        'Pastas node_modules de projetos sem commit nem instalação de dependências há mais de 14 dias. Voltam com um install.',
+      tier: 'caution',
+      icon: 'package',
+    },
+    scan: async () => ({ items: await scanStaleNodeModules(), errors: [] }),
     cleanItem: (item) => trashPath(item.path),
   },
   {

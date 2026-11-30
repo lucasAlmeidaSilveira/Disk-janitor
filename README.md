@@ -125,15 +125,18 @@ Abra a **Lixeira** do macOS → botão direito no item → **Colocar de volta**.
 ### 🟡 Caution — pode invalidar sessão local ou cache offline
 | Categoria | O que faz |
 |---|---|
-| **Caches de apps Electron** | Cirúrgico por app: só `Cache`, `Code Cache`, `GPUCache`, caches Dawn/shader e `Service Worker/{CacheStorage,ScriptCache}`. Vale pra **qualquer app Electron** em `~/Library/Application Support` (detectado pela presença de pastas que só o Chromium cria), com notas específicas pra Claude, Cursor, VS Code, Discord, Notion, Figma, GatherV2 e ChatGPT Atlas. **Preserva login, cookies, IndexedDB e dados do usuário.** |
+| **Caches de apps Electron** | Cirúrgico por app: só `Cache`, `Code Cache`, `GPUCache`, caches Dawn/shader e `Service Worker/{CacheStorage,ScriptCache}` — na raiz do app e em cada `Partitions/<nome>` (é onde o Notion guarda o cache dele). Vale pra **qualquer app Electron** em `~/Library/Application Support` (detectado pela presença de pastas que só o Chromium cria), com notas específicas pra Claude, Cursor, VS Code, Discord, Notion, Figma, GatherV2 e ChatGPT Atlas. **Preserva login, cookies, IndexedDB e dados do usuário.** |
+| **Imagens de VM de apps** | `~/Library/Application Support/Claude/vm_bundles/claudevm.bundle` — a VM Linux do modo Cowork/agente local do Claude desktop. O app baixa de novo quando esse modo for usado |
+| **Backup do WhatsApp no iCloud** | Cópia local do backup do iPhone em `~/Library/Mobile Documents/57T9237FN3~net~whatsapp~WhatsApp/Accounts/*/backup`. **Não vai pra Lixeira**: usa `brctl evict`, que libera só o espaço no Mac e mantém o backup no iCloud. Com "Otimizar Armazenamento do Mac" desligado, o iCloud baixa tudo de novo |
 | **Downloads antigos** | `.dmg`, `.pkg`, `.iso`, `.zip`, `.tar.gz`, `.xz` em `~/Downloads` com mais de 30 dias |
+| **node_modules de projetos parados** | Pastas `node_modules` no `$HOME` (até 6 níveis, fora `Library`, pastas de mídia e pastas ocultas) de projetos sem commit nem instalação de dependências há mais de 14 dias. `node_modules` que é symlink pra outro projeto fica de fora |
 
 ### 🔴 Review — envolve arquivos pessoais, revisar item a item
 | Categoria | O que faz |
 |---|---|
 | **Apps não abertos há tempos** | `/Applications/*.app` sem uso há mais de 180 dias (via `mdls -name kMDItemLastUsedDate`) |
 | **Restos de apps removidos** | Entradas em `~/Library/{Application Support, Caches, Containers, Group Containers, Preferences, Saved Application State, HTTPStorages, WebKit, Cookies, LaunchAgents}` cujo bundle id / nome não casa com nenhum `.app` instalado (descobertos via `mdfind` + `/Applications`, `~/Applications`, `/System/Applications`; `CFBundleIdentifier`/`CFBundleName` lidos do `Info.plist`). Ignora namespace `com.apple.*`; Launch Agents só entram se o programa apontado não existe mais. Helpers de apps instalados podem aparecer — por isso é review. |
-| **Arquivos grandes** | Top 30 arquivos > 500 MB no `$HOME` (via `mdfind`), excluindo `node_modules/`, `.git/`, envs virtuais, bundles (`*.app`, `*.photoslibrary`, etc.), `Library/Containers/com.docker.docker/`, `Library/CloudStorage/` e tudo que já aparece em outra categoria (pastas de cache, instaladores antigos de `~/Downloads`) |
+| **Arquivos grandes** | Top 30 arquivos > 500 MB no `$HOME` (via `mdfind`), excluindo `node_modules/`, `.git/`, envs virtuais, bundles (`*.app`, `*.photoslibrary`, etc.), `Library/Containers/com.docker.docker/`, `Library/CloudStorage/` e tudo que já aparece em outra categoria (pastas de cache, instaladores antigos de `~/Downloads`, backup do WhatsApp no iCloud — mandar esse pra Lixeira apagaria o backup do iCloud) |
 
 ---
 
@@ -266,7 +269,7 @@ Passo a passo:
 **Feito**
 - ✅ Dashboard com gauge + grid de categorias
 - ✅ Fluxo preview → confirmar → progresso em tempo real
-- ✅ 10 categorias em 3 tiers de segurança
+- ✅ 13 categorias em 3 tiers de segurança
 - ✅ Descoberta automática de apps Electron e de atualizações baixadas
 - ✅ Aviso de app aberto usando o item
 - ✅ Envio pra Lixeira (nunca `rm -rf`)

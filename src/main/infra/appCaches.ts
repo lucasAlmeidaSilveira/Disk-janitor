@@ -1,6 +1,6 @@
 import { app } from 'electron'
 import { readdir, stat } from 'node:fs/promises'
-import { join } from 'node:path'
+import { basename, join, relative } from 'node:path'
 import type { ChildEntry } from '@shared/ipc-contract'
 import { expandPath } from '../domain/safety'
 import { measurePath } from './du'
@@ -16,8 +16,11 @@ const CHROMIUM_MARKERS = [
   'DawnWebGPUCache',
 ] as const
 
+const PARTITIONS_DIR = 'Partitions'
+const GENERIC_CACHE_DIR = 'Cache'
+
 const ELECTRON_CACHE_SUBDIRS = [
-  'Cache',
+  GENERIC_CACHE_DIR,
   ...CHROMIUM_MARKERS,
   'GrShaderCache',
   'ShaderCache',
@@ -34,8 +37,31 @@ export type AppCacheTarget = {
 
 export type ElectronApp = { name: string; base: string }
 
-export const cacheSubpaths = (base: string): string[] =>
-  ELECTRON_CACHE_SUBDIRS.map((sub) => join(expandPath(base), sub))
+type CacheCandidate = { name: string; path: string }
+
+// Each persistent session partition is a Chromium profile of its own; Notion keeps all its caches in one
+const profileRoots = async (root: string): Promise<string[]> => {
+  const partitions = await readdir(join(root, PARTITIONS_DIR), { withFileTypes: true }).catch(() => [])
+  return [
+    root,
+    ...partitions
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => join(root, PARTITIONS_DIR, entry.name)),
+  ]
+}
+
+const cacheCandidates = async (base: string): Promise<CacheCandidate[]> => {
+  const root = expandPath(base)
+  return (await profileRoots(root)).flatMap((profile) =>
+    ELECTRON_CACHE_SUBDIRS.map((sub) => ({
+      name: join(relative(root, profile), sub),
+      path: join(profile, sub),
+    }))
+  )
+}
+
+export const cacheSubpaths = async (base: string): Promise<string[]> =>
+  (await cacheCandidates(base)).map(({ path }) => path)
 
 const isDirectory = (path: string): Promise<boolean> =>
   stat(path).then(
@@ -52,16 +78,17 @@ const isChromiumDiskCache = async (cache: string): Promise<boolean> =>
   )
 
 export async function measureAppCache(base: string): Promise<ChildEntry[]> {
+  const candidates = await cacheCandidates(base)
   const sizes = await Promise.all(
-    cacheSubpaths(base).map(async (path, index) =>
-      ELECTRON_CACHE_SUBDIRS[index] === 'Cache' && !(await isChromiumDiskCache(path))
+    candidates.map(async ({ path }) =>
+      basename(path) === GENERIC_CACHE_DIR && !(await isChromiumDiskCache(path))
         ? null
         : measurePath(path)
     )
   )
   return sizes.flatMap((size, index) =>
     size?.exists && size.bytes > 0
-      ? [{ name: ELECTRON_CACHE_SUBDIRS[index]!, path: size.path, bytes: size.bytes, isDirectory: true }]
+      ? [{ name: candidates[index]!.name, path: size.path, bytes: size.bytes, isDirectory: true }]
       : []
   )
 }
