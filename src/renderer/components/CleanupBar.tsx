@@ -21,7 +21,7 @@ export function CleanupBar({
 
   return (
     <div className="pointer-events-none sticky bottom-0 left-0 right-0 mt-6 px-8 pb-6">
-      <div className="pointer-events-auto mx-auto flex max-w-4xl items-center justify-between rounded-full border border-border/70 bg-card/95 px-5 py-3 shadow-2xl backdrop-blur">
+      <div className="pointer-events-auto flex max-w-5xl items-center justify-between rounded-full border border-border/70 bg-card/95 px-5 py-3 shadow-2xl backdrop-blur">
         <div className="flex items-baseline gap-3">
           <p className="text-sm text-muted-foreground">
             {disabled ? 'Nenhum item selecionado' : `${selectedCount} selecionado${selectedCount === 1 ? '' : 's'}`}

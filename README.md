@@ -72,15 +72,17 @@ Arraste `Disk Janitor.app` pra `/Applications/` e abra pelo Launchpad ou Spotlig
 ## Como usar
 
 ### 1. Diagnóstico
-Ao abrir, você vê o **gauge do disco** (usado/livre/porcentagem, com cor por saturação) e um grid de categorias.
+A janela tem duas partes: à esquerda, a **barra lateral** com o resumo do disco e a lista de categorias; à direita, o que estiver selecionado. Ao abrir, a direita mostra a **Visão geral**: o gauge do disco (usado/livre/porcentagem, com cor por saturação), o potencial por nível de risco e a legenda dos níveis.
 
 - Clique **"Escanear tudo"** pra rodar todas as categorias em paralelo (escanear é só leitura).
-- Ou clique **"Escanear"** dentro de um card específico.
+- Ou clique numa categoria da lista e depois em **"Escanear agora"**.
+
+Depois do scan, a lista fica ordenada da categoria mais pesada pra mais leve. Cada linha mostra o tamanho e uma barra proporcional à maior categoria, colorida pelo nível de risco. Categorias sem nada a limpar ficam esmaecidas no fim.
 
 Nenhuma limpeza roda sem sua ação explícita — e sempre passa pelo preview.
 
 ### 2. Explorar uma categoria
-Clique **"Ver"** num card com resultados. A tela mostra:
+Clique numa categoria da lista (ou navegue com as setas ↑/↓). A lista continua visível, então dá pra passar de uma categoria pra outra sem voltar. O painel da direita mostra:
 - Cada item com **label, path, tamanho** (com barra proporcional), **atividade** (último uso / modificação) e uma **nota** (o que preserva ou apaga)
 - Uma **explicação do tier** no topo (o que aquele nível de risco significa na prática)
 - Clique nos cabeçalhos pra **ordenar** por nome, atividade ou tamanho; o campo de busca **filtra** por nome ou caminho
@@ -90,7 +92,7 @@ Clique **"Ver"** num card com resultados. A tela mostra:
 - Se o scan não conseguiu ler algo, um aviso lista os erros em vez de mostrar uma lista incompleta em silêncio
 
 ### 3. Selecionar
-Clique na linha (ou na checkbox) dos itens que quiser limpar. O checkbox no header seleciona tudo o que está visível com o filtro atual. O rodapé mostra **quantos itens** e o **total em bytes**, e o gauge do dashboard projeta o espaço livre após limpar a seleção.
+Clique na linha (ou na checkbox) dos itens que quiser limpar. O checkbox no header seleciona tudo o que está visível com o filtro atual. O rodapé mostra **quantos itens** e o **total em bytes**, e o resumo do disco na barra lateral projeta o espaço livre após limpar a seleção. Na lista, um contador ao lado da categoria indica quantos itens estão selecionados nela.
 
 ### 4. Preview
 Clique **"Enviar para Lixeira"**. Um diálogo mostra a lista final (com notas, alertas de apps abertos e de itens em uso recente e, quando a limpeza é parcial, os subcaminhos que serão removidos) + total agregado, com **Cancelar** ou **Enviar N itens para a Lixeira**.
@@ -104,7 +106,7 @@ Após confirmar, um overlay mostra progresso em tempo real:
 Ao terminar, um toast confirma o resultado. O gauge do disco e o scan da categoria atualizam sozinhos.
 
 ### 6. Histórico
-Botão **"Histórico"** no header do dashboard abre um painel lateral com as últimas limpezas: categoria, bytes liberados, timestamp, itens com sucesso/falha.
+O botão de relógio no rodapé da barra lateral abre um painel lateral com as últimas limpezas: categoria, bytes liberados, timestamp, itens com sucesso/falha.
 
 ### 7. Se se arrepender
 Abra a **Lixeira** do macOS → botão direito no item → **Colocar de volta**. Funciona pra qualquer coisa que o app tenha enviado pra Lixeira e que ela ainda não tenha sido esvaziada.
@@ -241,7 +243,7 @@ Passo a passo:
      cleanItem: (item) => trashChildren(item.path),  // ou trashPath / custom
    }
    ```
-4. Se ícone novo, adicione ao map `ICONS` em `components/CategoryCard.tsx`
+4. Se ícone novo, adicione ao map `ICONS` em `components/CategoryRow.tsx`
 5. `pnpm typecheck` + restart `pnpm dev`
 
 **Regras não-negociáveis** (ver `CLAUDE.md`): sempre `trashPath`/`trashChildren`, nunca `fs.unlink`/`rm`. Sempre `execFile` via `infra/shell.ts`.
@@ -267,7 +269,7 @@ Passo a passo:
 ## Roadmap
 
 **Feito**
-- ✅ Dashboard com gauge + grid de categorias
+- ✅ Layout mestre-detalhe: barra lateral com disco + categorias, revisão à direita
 - ✅ Fluxo preview → confirmar → progresso em tempo real
 - ✅ 13 categorias em 3 tiers de segurança
 - ✅ Descoberta automática de apps Electron e de atualizações baixadas

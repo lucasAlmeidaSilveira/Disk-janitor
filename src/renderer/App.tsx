@@ -1,8 +1,9 @@
 import { useEffect } from 'react'
 import { Toaster } from 'sonner'
-import { Dashboard } from './views/Dashboard'
 import { CategoryView } from './views/CategoryView'
 import { HistoryDrawer } from './views/HistoryDrawer'
+import { Overview } from './views/Overview'
+import { Sidebar } from './views/Sidebar'
 import { ProgressOverlay } from './components/ProgressOverlay'
 import { useScanStore } from './store/scan.store'
 
@@ -25,12 +26,19 @@ export function App() {
   const activeCategory = categories.find((c) => c.id === activeCategoryId)
 
   return (
-    <div className="h-full">
-      {activeCategory ? (
-        <CategoryView category={activeCategory} scan={scans[activeCategory.id]} />
-      ) : (
-        <Dashboard />
-      )}
+    <div className="flex h-full">
+      <Sidebar />
+      <div className="min-w-0 flex-1">
+        {activeCategory ? (
+          <CategoryView
+            key={activeCategory.id}
+            category={activeCategory}
+            scan={scans[activeCategory.id]}
+          />
+        ) : (
+          <Overview />
+        )}
+      </div>
       <HistoryDrawer />
       {cleanupProgress && <ProgressOverlay progress={cleanupProgress} />}
       <Toaster theme="dark" position="bottom-center" richColors closeButton />

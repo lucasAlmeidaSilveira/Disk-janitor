@@ -3,13 +3,35 @@ import type { DiskUsage } from '@shared/ipc-contract'
 import { formatBytes, formatPercent } from '@renderer/lib/format'
 import { cn } from '@renderer/lib/utils'
 
+type DiskBarProps = { disk: DiskUsage | null; selectedBytes?: number; className?: string }
+
+export function DiskBar({ disk, selectedBytes = 0, className }: DiskBarProps) {
+  const usedPct = disk ? Math.min(100, (disk.usedBytes / disk.totalBytes) * 100) : 0
+  const selectedPct = disk ? Math.min(usedPct, (selectedBytes / disk.totalBytes) * 100) : 0
+  const tone = usedPct > 85 ? 'bg-review' : usedPct > 70 ? 'bg-caution' : 'bg-safe'
+
+  return (
+    <div className={cn('flex overflow-hidden rounded-full bg-secondary/60', className)}>
+      <div
+        className={cn(
+          'h-full transition-[width] duration-500',
+          selectedPct === 0 && 'rounded-r-full',
+          tone
+        )}
+        style={{ width: `${usedPct - selectedPct}%` }}
+      />
+      <div
+        title="Espaço ocupado pelos itens selecionados para limpeza"
+        className={cn('h-full rounded-r-full opacity-35 transition-[width] duration-500', tone)}
+        style={{ width: `${selectedPct}%` }}
+      />
+    </div>
+  )
+}
+
 type DiskGaugeProps = { disk: DiskUsage | null; loading?: boolean; selectedBytes?: number }
 
 export function DiskGauge({ disk, loading, selectedBytes = 0 }: DiskGaugeProps) {
-  const usedPct = disk ? Math.min(100, (disk.usedBytes / disk.totalBytes) * 100) : 0
-  const selectedPct = disk ? Math.min(usedPct, (selectedBytes / disk.totalBytes) * 100) : 0
-  const tone = usedPct > 85 ? 'high' : usedPct > 70 ? 'mid' : 'low'
-
   return (
     <section className="rounded-2xl border border-border/60 bg-card/70 p-6 backdrop-blur">
       <header className="flex items-center justify-between">
@@ -39,28 +61,7 @@ export function DiskGauge({ disk, loading, selectedBytes = 0 }: DiskGaugeProps) 
       </header>
 
       <div className="mt-6">
-        <div className="flex h-3 overflow-hidden rounded-full bg-secondary/60">
-          <div
-            className={cn(
-              'h-full transition-[width] duration-500',
-              selectedPct === 0 && 'rounded-r-full',
-              tone === 'low' && 'bg-[hsl(var(--safe))]',
-              tone === 'mid' && 'bg-[hsl(var(--caution))]',
-              tone === 'high' && 'bg-[hsl(var(--review))]'
-            )}
-            style={{ width: `${usedPct - selectedPct}%` }}
-          />
-          <div
-            title="Espaço ocupado pelos itens selecionados para limpeza"
-            className={cn(
-              'h-full rounded-r-full opacity-35 transition-[width] duration-500',
-              tone === 'low' && 'bg-[hsl(var(--safe))]',
-              tone === 'mid' && 'bg-[hsl(var(--caution))]',
-              tone === 'high' && 'bg-[hsl(var(--review))]'
-            )}
-            style={{ width: `${selectedPct}%` }}
-          />
-        </div>
+        <DiskBar disk={disk} selectedBytes={selectedBytes} className="h-3" />
         <div className="mt-3 flex justify-between text-xs text-muted-foreground">
           <span>
             <span className="font-mono tabular-nums text-foreground">

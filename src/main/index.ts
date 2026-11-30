@@ -14,7 +14,7 @@ function createMainWindow(): BrowserWindow {
   const window = new BrowserWindow({
     width: 1180,
     height: 780,
-    minWidth: 900,
+    minWidth: 1040,
     minHeight: 620,
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: { x: 18, y: 18 },

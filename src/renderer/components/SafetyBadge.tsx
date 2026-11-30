@@ -8,6 +8,12 @@ const CONFIG: Record<SafetyTier, { label: string; icon: typeof ShieldCheck; vari
   review: { label: 'Revisar', icon: Eye, variant: 'review' },
 }
 
+export const TIER_EXPLANATION: Record<SafetyTier, string> = {
+  safe: 'Baixo risco: caches ou dados regeneráveis. Nenhum login é perdido.',
+  caution: 'Risco médio: pode invalidar sessões locais ou cache offline dos apps.',
+  review: 'Alto risco: envolve arquivos pessoais. Revise item por item.',
+}
+
 export function SafetyBadge({ tier }: { tier: SafetyTier }) {
   const { label, icon: Icon, variant } = CONFIG[tier]
   return (

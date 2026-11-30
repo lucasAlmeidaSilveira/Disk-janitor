@@ -65,6 +65,6 @@ Este app deleta arquivos do usuário. Violar qualquer regra abaixo é bug críti
 ## Convenções específicas
 
 - **Idioma da UI**: pt-BR. Labels, tooltips, toasts, notas de categoria — tudo em português. Código e comentários (se houver) em inglês.
-- **Ícones**: `lucide-react` — sempre. Adicione ao map `ICONS` em `CategoryCard.tsx` se for pra dashboard.
+- **Ícones**: `lucide-react` — sempre. Adicione ao map `ICONS` em `CategoryRow.tsx` se for pra lista de categorias.
 - **Toasts**: `sonner` — `toast.success/error/info`. Já configurado em `App.tsx`.
 - **Diálogos**: sempre via `components/ui/dialog.tsx` (Radix). Nunca `<dialog>` HTML ou modal custom.

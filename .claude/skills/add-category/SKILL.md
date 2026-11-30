@@ -48,7 +48,7 @@ Which fits?
      cleanItem: (item) => cleanFn(item),
    }
    ```
-4. If new icon needed, add to `ICONS` map in `src/renderer/components/CategoryCard.tsx` (import from `lucide-react`).
+4. If new icon needed, add to `ICONS` map in `src/renderer/components/CategoryRow.tsx` (import from `lucide-react`).
 5. Verify:
    - `pnpm typecheck`
    - Restart `pnpm dev` (main process needs reload) and open the new category card

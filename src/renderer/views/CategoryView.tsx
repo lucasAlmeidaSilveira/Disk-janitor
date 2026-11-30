@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowLeft, Info, RefreshCw, Loader2 } from 'lucide-react'
+import { AlertTriangle, Info, RefreshCw, Loader2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import type { CategoryMeta, ScanResult } from '@shared/ipc-contract'
@@ -6,7 +6,7 @@ import { Button } from '@renderer/components/ui/button'
 import { CleanupBar } from '@renderer/components/CleanupBar'
 import { ItemTable } from '@renderer/components/ItemTable'
 import { PreviewDialog } from '@renderer/components/PreviewDialog'
-import { SafetyBadge } from '@renderer/components/SafetyBadge'
+import { SafetyBadge, TIER_EXPLANATION } from '@renderer/components/SafetyBadge'
 import { formatBytes, formatPath } from '@renderer/lib/format'
 import { useScanStore } from '@renderer/store/scan.store'
 import { useSelectionStore } from '@renderer/store/selection.store'
@@ -16,14 +16,7 @@ type CategoryViewProps = {
   scan: ScanResult | undefined
 }
 
-const TIER_EXPLANATION: Record<CategoryMeta['tier'], string> = {
-  safe: 'Baixo risco: caches ou dados regeneráveis. Nenhum login é perdido.',
-  caution: 'Risco médio: pode invalidar sessões locais ou cache offline dos apps.',
-  review: 'Alto risco: envolve arquivos pessoais. Revise item por item.',
-}
-
 export function CategoryView({ category, scan }: CategoryViewProps) {
-  const closeCategory = useScanStore((s) => s.closeCategory)
   const runScan = useScanStore((s) => s.runScan)
   const cleanCategory = useScanStore((s) => s.cleanCategory)
   const loading = useScanStore((s) => s.loadingCategoryIds.has(category.id))
@@ -63,20 +56,15 @@ export function CategoryView({ category, scan }: CategoryViewProps) {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="drag-region flex items-center justify-between px-8 pb-6 pt-16">
-        <div className="no-drag flex items-center gap-4">
-          <Button variant="ghost" size="icon" onClick={closeCategory} title="Voltar">
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl font-semibold tracking-tight">{category.label}</h1>
-              <SafetyBadge tier={category.tier} />
-            </div>
-            <p className="text-sm text-muted-foreground">{category.description}</p>
+      <header className="drag-region flex items-start justify-between gap-6 px-8 pb-5 pt-6">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h1 className="truncate text-xl font-semibold tracking-tight">{category.label}</h1>
+            <SafetyBadge tier={category.tier} />
           </div>
+          <p className="text-sm text-muted-foreground">{category.description}</p>
         </div>
-        <div className="no-drag">
+        <div className="no-drag shrink-0">
           <Button
             variant="secondary"
             size="sm"
@@ -90,8 +78,8 @@ export function CategoryView({ category, scan }: CategoryViewProps) {
       </header>
 
       <main className="scrollbar-thin flex-1 overflow-y-auto px-8">
-        <div className="mx-auto max-w-4xl space-y-6 pb-4">
-          <div className="flex items-start gap-3 rounded-lg border border-border/60 bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
+        <div className="max-w-5xl space-y-4 pb-4">
+          <div className="flex items-start gap-3 rounded-lg border border-border/60 bg-muted/40 px-4 py-2.5 text-sm text-muted-foreground">
             <Info className="mt-0.5 h-4 w-4 shrink-0" />
             <p>{TIER_EXPLANATION[category.tier]}</p>
           </div>
