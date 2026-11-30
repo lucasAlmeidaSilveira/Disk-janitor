@@ -42,6 +42,7 @@ export const ScanItem = z.object({
   group: z.string().optional(),
   targets: z.array(ChildEntry).optional(),
   note: z.string().optional(),
+  runningApp: z.string().optional(),
   cleanable: z.boolean().default(true),
 })
 export type ScanItem = z.infer<typeof ScanItem>

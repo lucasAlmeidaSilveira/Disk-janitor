@@ -1,5 +1,6 @@
 import {
   AppWindow,
+  Bug,
   ChevronRight,
   Container,
   Download,
@@ -28,6 +29,7 @@ const ICONS = {
   app: AppWindow,
   file: FileSearch,
   ghost: Ghost,
+  bug: Bug,
 } as const
 
 type CategoryCardProps = {

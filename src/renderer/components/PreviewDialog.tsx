@@ -8,9 +8,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from './ui/dialog'
-import { Badge } from './ui/badge'
 import { Button } from './ui/button'
 import { PathText } from './PathText'
+import { UsageBadge } from './UsageBadge'
 import { isRecentlyActive } from '@renderer/lib/activity'
 import { formatBytes } from '@renderer/lib/format'
 import { cn } from '@renderer/lib/utils'
@@ -36,7 +36,8 @@ const describeTargets = (item: ScanItem): string | null => {
 
 export function PreviewDialog({ open, items, tier, onCancel, onConfirm }: PreviewDialogProps) {
   const total = items.reduce((sum, item) => sum + item.bytes, 0)
-  const recentCount = items.filter(isRecentlyActive).length
+  const runningApps = [...new Set(items.flatMap((item) => item.runningApp ?? []))]
+  const recentCount = items.filter((item) => !item.runningApp && isRecentlyActive(item)).length
   const tierWarning = tier === 'review' ? REVIEW_WARNING : null
   const countLabel = `${items.length} ${items.length === 1 ? 'item' : 'itens'}`
 
@@ -51,7 +52,7 @@ export function PreviewDialog({ open, items, tier, onCancel, onConfirm }: Previe
           </DialogDescription>
         </DialogHeader>
 
-        {(tierWarning || recentCount > 0) && (
+        {(tierWarning || recentCount > 0 || runningApps.length > 0) && (
           <div
             className={cn(
               'flex items-start gap-3 rounded-md border px-4 py-3 text-sm',
@@ -68,6 +69,13 @@ export function PreviewDialog({ open, items, tier, onCancel, onConfirm }: Previe
             />
             <div className="space-y-1">
               {tierWarning && <p>{tierWarning}</p>}
+              {runningApps.length > 0 && (
+                <p>
+                  {runningApps.length === 1 ? 'App aberto' : 'Apps abertos'} usando estes itens:{' '}
+                  <span className="font-medium">{runningApps.join(', ')}</span>. Feche antes de
+                  confirmar — com o app aberto ele pode falhar ou recriar os arquivos na hora.
+                </p>
+              )}
               {recentCount > 0 && (
                 <p>
                   {recentCount === 1
@@ -91,12 +99,7 @@ export function PreviewDialog({ open, items, tier, onCancel, onConfirm }: Previe
                       <p className="truncate font-medium" title={item.label}>
                         {item.label}
                       </p>
-                      {isRecentlyActive(item) && (
-                        <Badge variant="caution" className="shrink-0">
-                          <AlertTriangle className="h-3 w-3" strokeWidth={2.5} />
-                          Em uso?
-                        </Badge>
-                      )}
+                      <UsageBadge item={item} />
                     </div>
                     {item.note && <p className="text-xs text-muted-foreground">{item.note}</p>}
                     {item.kind === 'command' ? (

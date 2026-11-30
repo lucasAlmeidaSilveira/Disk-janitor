@@ -36,7 +36,8 @@
 
 Resolve o problema clássico de "onde foi meu espaço em disco?" e permite limpar **com confiança**:
 
-- **Diagnóstico por categoria** — caches de browsers, ferramentas de dev, Docker, wallpapers, apps não usados, restos de apps removidos, arquivos grandes...
+- **Diagnóstico por categoria** — caches de browsers, ferramentas de dev, relatórios de crash, Docker, wallpapers, apps não usados, restos de apps removidos, arquivos grandes...
+- **Aviso de app aberto** — se algum processo está com arquivos abertos dentro do item, ele aparece marcado com o nome do app antes de você limpar
 - **Tiers de segurança** — cada categoria é marcada como 🟢 safe, 🟡 caution ou 🔴 review
 - **Preview obrigatório** — nada é apagado sem você ver a lista final e confirmar
 - **Lixeira, sempre** — todos os deletes vão pra Lixeira do macOS; restauráveis enquanto ela não for esvaziada
@@ -83,7 +84,7 @@ Clique **"Ver"** num card com resultados. A tela mostra:
 - Cada item com **label, path, tamanho** (com barra proporcional), **atividade** (último uso / modificação) e uma **nota** (o que preserva ou apaga)
 - Uma **explicação do tier** no topo (o que aquele nível de risco significa na prática)
 - Clique nos cabeçalhos pra **ordenar** por nome, atividade ou tamanho; o campo de busca **filtra** por nome ou caminho
-- O badge **"Em uso?"** marca itens usados ou modificados nos últimos 7 dias
+- O badge **"Aberto: <app>"** marca itens com arquivos abertos por um processo rodando agora (feche o app antes de limpar); **"Em uso?"** marca itens usados ou modificados nos últimos 7 dias
 - Em cada linha: **seta** expande a pasta (maiores itens dentro, ou exatamente o que será removido), **olho** abre o Quick Look, **pasta** mostra no Finder
 - Restos do mesmo app aparecem **agrupados**, com subtotal e checkbox do grupo
 - Se o scan não conseguiu ler algo, um aviso lista os erros em vez de mostrar uma lista incompleta em silêncio
@@ -92,7 +93,7 @@ Clique **"Ver"** num card com resultados. A tela mostra:
 Clique na linha (ou na checkbox) dos itens que quiser limpar. O checkbox no header seleciona tudo o que está visível com o filtro atual. O rodapé mostra **quantos itens** e o **total em bytes**, e o gauge do dashboard projeta o espaço livre após limpar a seleção.
 
 ### 4. Preview
-Clique **"Enviar para Lixeira"**. Um diálogo mostra a lista final (com notas, alertas de itens em uso recente e, quando a limpeza é parcial, os subcaminhos que serão removidos) + total agregado, com **Cancelar** ou **Enviar N itens para a Lixeira**.
+Clique **"Enviar para Lixeira"**. Um diálogo mostra a lista final (com notas, alertas de apps abertos e de itens em uso recente e, quando a limpeza é parcial, os subcaminhos que serão removidos) + total agregado, com **Cancelar** ou **Enviar N itens para a Lixeira**.
 
 ### 5. Limpeza
 Após confirmar, um overlay mostra progresso em tempo real:
@@ -115,15 +116,16 @@ Abra a **Lixeira** do macOS → botão direito no item → **Colocar de volta**.
 ### 🟢 Safe — nenhum login perdido, dados regeneráveis
 | Categoria | O que faz |
 |---|---|
-| **Caches de browsers e apps** | Spotify, Arc, Chrome, updaters (Figma/Beekeeper/Gather), Playwright, TypeScript, CloudKit |
-| **Ferramentas de dev** | pnpm store (`~/Library/pnpm/store`), npm cache, `~/.cache`, caches do Gradle (`~/.gradle/caches`) |
+| **Caches de browsers e apps** | Spotify, Arc, Chrome, Edge, Brave, Firefox, Opera GX, Camera Raw, Playwright, TypeScript, CloudKit + atualizações já baixadas de qualquer app (`~/Library/Caches/*.ShipIt` e `*-updater`, descobertas no scan) |
+| **Ferramentas de dev** | pnpm (store e cache), npm, Yarn, pip, Homebrew, Go build, CocoaPods, Gradle (`~/.gradle/caches`), `~/.cache`, Claude Code, Codex, Xcode (DerivedData e iOS DeviceSupport) |
+| **Relatórios de crash** | Dumps do Crashpad de qualquer app (`~/Library/Application Support/**/Crashpad/{pending,completed,new}`, `~/Library/Caches/*/Crashpad`) e `~/Library/Logs/DiagnosticReports`. Com 500+ relatórios num app, a nota avisa de possível **loop de crash** |
 | **Docker** | Info sobre `Docker.raw` (sparse) + estimativa de `docker system prune -a --volumes` |
 | **Wallpapers dinâmicos** | Vídeos aerials em `~/Library/Application Support/com.apple.wallpaper/aerials/videos` — **preserva o wallpaper ativo** |
 
 ### 🟡 Caution — pode invalidar sessão local ou cache offline
 | Categoria | O que faz |
 |---|---|
-| **Caches de apps Electron** | Cirúrgico por app: só `Cache`, `Code Cache`, `GPUCache`, `DawnCache`, `Service Worker/CacheStorage` de Claude, Cursor, VS Code, Discord, Notion, Figma, GatherV2, ChatGPT Atlas. **Preserva login, cookies, IndexedDB e dados do usuário.** |
+| **Caches de apps Electron** | Cirúrgico por app: só `Cache`, `Code Cache`, `GPUCache`, caches Dawn/shader e `Service Worker/{CacheStorage,ScriptCache}`. Vale pra **qualquer app Electron** em `~/Library/Application Support` (detectado pela presença de pastas que só o Chromium cria), com notas específicas pra Claude, Cursor, VS Code, Discord, Notion, Figma, GatherV2 e ChatGPT Atlas. **Preserva login, cookies, IndexedDB e dados do usuário.** |
 | **Downloads antigos** | `.dmg`, `.pkg`, `.iso`, `.zip`, `.tar.gz`, `.xz` em `~/Downloads` com mais de 30 dias |
 
 ### 🔴 Review — envolve arquivos pessoais, revisar item a item
@@ -149,7 +151,8 @@ Extras:
 - Docker.raw marcado `cleanable: false` (é sparse — não faz sentido "deletar") e fora dos totais
 - Finder, Quick Look e listagem de pasta também passam por `assertAllowed()`
 - Se o plist do wallpaper estiver ilegível, ou indicar um aerial ativo que não dá pra identificar, o cleaner preserva **tudo** por precaução
-- Limpezas parciais (caches Electron, wallpapers) removem exatamente os caminhos que o scan listou — nada além do que o preview mostra
+- Limpezas parciais (caches Electron, relatórios de crash, wallpapers) removem exatamente os caminhos que o scan listou — nada além do que o preview mostra
+- Apps abertos são detectados com `lsof` + `ps` (só leitura) a cada scan; o aviso não bloqueia a limpeza, só deixa claro o risco
 - History log é best-effort — falha nele não aborta cleanup nem afeta bytes liberados reportados
 
 ---
@@ -207,7 +210,7 @@ src/
 │   ├── index.ts         # bootstrap + BrowserWindow + dock icon
 │   ├── ipc/             # handlers via ipcMain.handle
 │   ├── domain/          # TS puro (categorias, scanner, cleaner, safety, trash, history)
-│   └── infra/           # bordas de sistema (shell, df, du, docker, mdfind, mdls, plutil)
+│   └── infra/           # bordas de sistema (shell, df, du, docker, mdfind, mdls, plutil, lsof, ps)
 ├── preload/bridge.ts    # API tipada via contextBridge
 ├── shared/              # Zod schemas (fonte de verdade)
 └── renderer/            # UI React (views, components, store Zustand, hooks)
@@ -263,7 +266,9 @@ Passo a passo:
 **Feito**
 - ✅ Dashboard com gauge + grid de categorias
 - ✅ Fluxo preview → confirmar → progresso em tempo real
-- ✅ 8 categorias em 3 tiers de segurança
+- ✅ 10 categorias em 3 tiers de segurança
+- ✅ Descoberta automática de apps Electron e de atualizações baixadas
+- ✅ Aviso de app aberto usando o item
 - ✅ Envio pra Lixeira (nunca `rm -rf`)
 - ✅ History log persistente
 - ✅ Logo + ícone + packaging + instalação em `/Applications`
@@ -271,7 +276,6 @@ Passo a passo:
 **Poderia vir depois**
 - [ ] Time Machine snapshots locais (precisa `sudo` interativo)
 - [ ] Assinatura + notarization pra distribuição pública (Apple Developer ID)
-- [ ] Whitelist configurável de apps Electron adicionais
 - [ ] Análise incremental do `$HOME` estilo treemap (GrandPerspective)
 - [ ] Restore rápido do último cleanup via history log
 

@@ -1,11 +1,18 @@
 import type { CategoryMeta, ScanItem } from '@shared/ipc-contract'
-import { cacheSubpaths, measureAppCache, type AppCacheTarget } from '../infra/appCaches'
+import {
+  cacheSubpaths,
+  discoverElectronApps,
+  measureAppCache,
+  type AppCacheTarget,
+} from '../infra/appCaches'
 import { scanAppLeftovers } from '../infra/appLeftovers'
 import { scanUnusedApps } from '../infra/apps'
+import { scanCrashStores } from '../infra/crashReports'
 import { pruneDocker, readDockerState } from '../infra/docker'
 import { scanOldInstallers } from '../infra/downloads'
 import { measurePath } from '../infra/du'
 import { scanLargeFiles } from '../infra/largeFiles'
+import { listUpdaterCaches } from '../infra/updaterCaches'
 import { listInactiveWallpapers } from '../infra/wallpaper'
 import { expandPath } from './safety'
 import { trashChildren, trashPath } from './trash'
@@ -38,7 +45,7 @@ const measureTargets = async (targets: readonly Target[]): Promise<ScanOutput> =
       const expanded = expandPath(target.path)
       try {
         const size = await measurePath(expanded)
-        if (!size.exists) return
+        if (!size.exists || size.bytes === 0) return
         items.push({
           id: target.id,
           label: target.label,
@@ -63,20 +70,51 @@ const BROWSER_TARGETS: Target[] = [
   { id: 'arc-caches', label: 'Arc cache', path: '~/Library/Caches/Arc' },
   { id: 'arc-browser', label: 'Arc Browser cache', path: '~/Library/Caches/company.thebrowser.Browser' },
   { id: 'chrome', label: 'Google/Chrome cache', path: '~/Library/Caches/Google' },
+  { id: 'edge', label: 'Microsoft Edge cache', path: '~/Library/Caches/Microsoft Edge' },
+  { id: 'brave', label: 'Brave cache', path: '~/Library/Caches/BraveSoftware' },
+  { id: 'firefox', label: 'Firefox cache', path: '~/Library/Caches/Firefox' },
+  { id: 'opera-gx', label: 'Opera GX cache', path: '~/Library/Caches/com.operasoftware.OperaGX' },
+  { id: 'camera-raw', label: 'Camera Raw cache (Lightroom/Photoshop)', path: '~/Library/Caches/Adobe Camera Raw 2' },
   { id: 'cloudkit', label: 'CloudKit cache', path: '~/Library/Caches/CloudKit' },
-  { id: 'beekeeper', label: 'Beekeeper Studio updater', path: '~/Library/Caches/beekeeper-studio-updater' },
-  { id: 'gather', label: 'Gather updater', path: '~/Library/Caches/gather-electron-updater' },
-  { id: 'figma', label: 'Figma updater', path: '~/Library/Caches/com.figma.Desktop.ShipIt' },
   { id: 'playwright', label: 'Playwright browsers', path: '~/Library/Caches/ms-playwright' },
   { id: 'typescript', label: 'TypeScript cache', path: '~/Library/Caches/typescript' },
 ]
 
 const DEV_TARGETS: Target[] = [
   { id: 'pnpm', label: 'pnpm store', path: '~/Library/pnpm/store' },
+  { id: 'pnpm-cache', label: 'pnpm cache', path: '~/Library/Caches/pnpm' },
   { id: 'npm', label: 'npm cache', path: '~/.npm' },
+  { id: 'yarn', label: 'Yarn cache', path: '~/Library/Caches/Yarn' },
   { id: 'cache', label: '~/.cache', path: '~/.cache' },
+  { id: 'pip', label: 'pip cache', path: '~/Library/Caches/pip' },
+  { id: 'homebrew', label: 'Homebrew cache', path: '~/Library/Caches/Homebrew' },
+  { id: 'go-build', label: 'Go build cache', path: '~/Library/Caches/go-build' },
+  { id: 'cocoapods', label: 'CocoaPods cache', path: '~/Library/Caches/CocoaPods' },
   { id: 'gradle', label: 'Gradle caches', path: '~/.gradle/caches' },
+  { id: 'claude-code', label: 'Claude Code cache', path: '~/Library/Caches/claude-cli-nodejs' },
+  { id: 'codex', label: 'Codex cache', path: '~/Library/Caches/Codex' },
+  {
+    id: 'xcode-derived-data',
+    label: 'Xcode DerivedData',
+    path: '~/Library/Developer/Xcode/DerivedData',
+    note: 'Builds e índices. O Xcode recompila no próximo build.',
+  },
+  {
+    id: 'xcode-device-support',
+    label: 'Xcode iOS DeviceSupport',
+    path: '~/Library/Developer/Xcode/iOS DeviceSupport',
+    note: 'Símbolos de debug por versão do iOS. O Xcode recria ao conectar o iPhone.',
+  },
 ]
+
+const DIAGNOSTIC_REPORTS_TARGET = {
+  id: 'diagnostic-reports',
+  label: 'Relatórios de diagnóstico do macOS',
+  path: '~/Library/Logs/DiagnosticReports',
+  note: 'Relatórios de crash e travamento (.ips, .diag) que o macOS guarda por app.',
+} satisfies Target
+
+const CRASH_SURGE_THRESHOLD = 500
 
 const WALLPAPER_TARGET = {
   id: 'aerials',
@@ -86,6 +124,17 @@ const WALLPAPER_TARGET = {
 } satisfies Target
 
 const cleanChildren = (item: ScanItem) => trashChildren(item.path)
+
+const listUpdaterTargets = async (): Promise<Target[]> =>
+  (await listUpdaterCaches()).map(({ app, path }) => ({
+    id: `updater:${path}`,
+    label: `Atualização baixada — ${app}`,
+    path,
+    note: 'Instalador de atualização já baixado. O app baixa de novo se precisar.',
+  }))
+
+const scanBrowserCaches = async (): Promise<ScanOutput> =>
+  measureTargets([...BROWSER_TARGETS, ...(await listUpdaterTargets())])
 
 const scanWallpapers = async (): Promise<ScanOutput> => {
   const directory = expandPath(WALLPAPER_TARGET.path)
@@ -177,16 +226,62 @@ const APP_CACHE_TARGETS: AppCacheTarget[] = [
   },
 ]
 
+const listAppCacheTargets = async (): Promise<AppCacheTarget[]> => {
+  const curated = APP_CACHE_TARGETS.map((target) => ({ ...target, base: expandPath(target.base) }))
+  // the volume is case-insensitive, so a curated base can differ from the on-disk name only by case
+  const curatedBases = new Set(curated.map((target) => target.base.toLowerCase()))
+  const discovered = (await discoverElectronApps())
+    .filter(({ base }) => !curatedBases.has(base.toLowerCase()))
+    .map(({ name, base }) => ({
+      id: `electron:${name}`,
+      label: name,
+      base,
+      note: 'App Electron detectado automaticamente. Só o cache HTTP/GPU/code; preserva login e dados.',
+    }))
+  return [...curated, ...discovered]
+}
+
+const crashNote = (reportCount: number): string => {
+  const reports = reportCount === 1 ? '1 relatório' : `${reportCount} relatórios`
+  return reportCount >= CRASH_SURGE_THRESHOLD
+    ? `${reports} — o app pode estar crashando em loop. Vale investigar antes que acumule de novo.`
+    : `${reports} de crash. O app cria de novo se crashar.`
+}
+
+const scanCrashReports = async (): Promise<ScanOutput> => {
+  const [stores, diagnostics] = await Promise.all([
+    scanCrashStores(),
+    measureTargets([DIAGNOSTIC_REPORTS_TARGET]),
+  ])
+  const items: ScanItem[] = [
+    ...diagnostics.items,
+    ...stores.map(
+      (store): ScanItem => ({
+        id: `crashpad:${store.path}`,
+        label: store.app,
+        path: store.path,
+        kind: 'directory',
+        bytes: store.targets.reduce((sum, target) => sum + target.bytes, 0),
+        targets: store.targets,
+        cleanable: true,
+        note: crashNote(store.reportCount),
+      })
+    ),
+  ]
+  items.sort((a, b) => b.bytes - a.bytes)
+  return { items, errors: diagnostics.errors }
+}
+
 const scanAppCaches = async (): Promise<ScanOutput> => {
   const items: ScanItem[] = []
   await Promise.all(
-    APP_CACHE_TARGETS.map(async (target) => {
+    (await listAppCacheTargets()).map(async (target) => {
       const targets = await measureAppCache(target.base)
       if (targets.length === 0) return
       items.push({
         id: target.id,
         label: target.label,
-        path: expandPath(target.base),
+        path: target.base,
         kind: 'directory',
         bytes: targets.reduce((sum, cache) => sum + cache.bytes, 0),
         targets,
@@ -199,16 +294,22 @@ const scanAppCaches = async (): Promise<ScanOutput> => {
   return { items, errors: [] }
 }
 
-const COVERED_BY_OTHER_CATEGORIES: string[] = [
-  ...[...BROWSER_TARGETS, ...DEV_TARGETS, WALLPAPER_TARGET].map((target) => expandPath(target.path)),
-  ...APP_CACHE_TARGETS.flatMap((target) => cacheSubpaths(target.base)),
-].map((directory) => directory + '/')
-
 const scanLargeFilesDeduped = async (): Promise<ScanOutput> => {
-  const installers = new Set((await scanOldInstallers()).map((item) => item.path))
+  const [oldInstallers, updaters, appCaches] = await Promise.all([
+    scanOldInstallers(),
+    listUpdaterTargets(),
+    listAppCacheTargets(),
+  ])
+  const installers = new Set(oldInstallers.map((item) => item.path))
+  const coveredElsewhere = [
+    ...[...BROWSER_TARGETS, ...DEV_TARGETS, WALLPAPER_TARGET, ...updaters].map((target) =>
+      expandPath(target.path)
+    ),
+    ...appCaches.flatMap((target) => cacheSubpaths(target.base)),
+  ].map((directory) => directory + '/')
+
   return scanLargeFiles(
-    (path) =>
-      installers.has(path) || COVERED_BY_OTHER_CATEGORIES.some((root) => path.startsWith(root))
+    (path) => installers.has(path) || coveredElsewhere.some((root) => path.startsWith(root))
   )
 }
 
@@ -217,23 +318,37 @@ const CATEGORIES: Category[] = [
     meta: {
       id: 'browser-caches',
       label: 'Caches de browsers e apps',
-      description: 'Caches de Spotify, Arc, Chrome e updaters. Re-cachea sozinho, não desloga.',
+      description:
+        'Caches de Spotify, Arc, Chrome, Edge, Brave, Firefox e atualizações já baixadas. Re-cachea sozinho, não desloga.',
       tier: 'safe',
       icon: 'globe',
     },
-    scan: () => measureTargets(BROWSER_TARGETS),
+    scan: scanBrowserCaches,
     cleanItem: cleanChildren,
   },
   {
     meta: {
       id: 'dev-tools',
       label: 'Ferramentas de dev',
-      description: 'pnpm store, npm cache, ~/.cache, caches do Gradle. Regenera quando você rodar os projetos.',
+      description:
+        'Caches de pnpm, npm, Yarn, pip, Homebrew, Go, CocoaPods, Gradle, Xcode e ~/.cache. Regenera quando você rodar os projetos.',
       tier: 'safe',
       icon: 'terminal',
     },
     scan: () => measureTargets(DEV_TARGETS),
     cleanItem: cleanChildren,
+  },
+  {
+    meta: {
+      id: 'crash-reports',
+      label: 'Relatórios de crash',
+      description:
+        'Dumps de crash dos apps (Crashpad) e relatórios de diagnóstico do macOS. Um app em loop de crash acumula GBs aqui.',
+      tier: 'safe',
+      icon: 'bug',
+    },
+    scan: scanCrashReports,
+    cleanItem: (item) => (item.targets ? cleanTargets(item) : cleanChildren(item)),
   },
   {
     meta: {
@@ -289,7 +404,8 @@ const CATEGORIES: Category[] = [
     meta: {
       id: 'app-caches',
       label: 'Caches de apps Electron',
-      description: 'Cache HTTP/GPU/code de apps Electron. Preserva login e dados do usuário.',
+      description:
+        'Cache HTTP/GPU/code de todo app Electron encontrado no Mac. Preserva login e dados do usuário.',
       tier: 'caution',
       icon: 'layers',
     },

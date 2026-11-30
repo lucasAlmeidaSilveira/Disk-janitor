@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, ChevronRight, Search } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Search } from 'lucide-react'
 import { useMemo, useState, type MouseEvent } from 'react'
 import type { ScanItem, ScanResult } from '@shared/ipc-contract'
 import { Badge } from './ui/badge'
@@ -8,7 +8,8 @@ import { InspectButtons } from './InspectButtons'
 import { ItemContents } from './ItemContents'
 import { PathText } from './PathText'
 import { SizeBar } from './SizeBar'
-import { isRecentlyActive, lastActivity } from '@renderer/lib/activity'
+import { UsageBadge } from './UsageBadge'
+import { lastActivity } from '@renderer/lib/activity'
 import { formatAge, formatBytes, formatDate } from '@renderer/lib/format'
 import { cn } from '@renderer/lib/utils'
 
@@ -233,16 +234,7 @@ export function ItemTable({ scan, selected, onToggle, onSetMany }: ItemTableProp
                           <span className="truncate font-medium" title={item.label}>
                             {item.label}
                           </span>
-                          {isRecentlyActive(item) && (
-                            <Badge
-                              variant="caution"
-                              className="shrink-0"
-                              title="Usado ou modificado nos últimos 7 dias — pode ainda estar em uso"
-                            >
-                              <AlertTriangle className="h-3 w-3" strokeWidth={2.5} />
-                              Em uso?
-                            </Badge>
-                          )}
+                          <UsageBadge item={item} />
                           {!item.cleanable && (
                             <Badge variant="outline" className="shrink-0 text-muted-foreground">
                               Só informativo
