@@ -65,6 +65,9 @@ export function CategoryCard({ category, scan, loading, onScan, onOpen }: Catego
                 {scan.items.length} {scan.items.length === 1 ? 'item' : 'itens'} · escaneado{' '}
                 {formatDate(scan.scannedAt)}
               </p>
+              {scan.errors.length > 0 && (
+                <p className="text-xs text-caution">Scan incompleto — abra para ver os erros</p>
+              )}
             </div>
             <div className="flex gap-1">
               <Button

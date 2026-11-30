@@ -80,14 +80,19 @@ Nenhuma limpeza roda sem sua ação explícita — e sempre passa pelo preview.
 
 ### 2. Explorar uma categoria
 Clique **"Ver"** num card com resultados. A tela mostra:
-- Cada item com **label, path completo, tamanho** e uma **nota** (o que preserva ou apaga)
+- Cada item com **label, path, tamanho** (com barra proporcional), **atividade** (último uso / modificação) e uma **nota** (o que preserva ou apaga)
 - Uma **explicação do tier** no topo (o que aquele nível de risco significa na prática)
+- Clique nos cabeçalhos pra **ordenar** por nome, atividade ou tamanho; o campo de busca **filtra** por nome ou caminho
+- O badge **"Em uso?"** marca itens usados ou modificados nos últimos 7 dias
+- Em cada linha: **seta** expande a pasta (maiores itens dentro, ou exatamente o que será removido), **olho** abre o Quick Look, **pasta** mostra no Finder
+- Restos do mesmo app aparecem **agrupados**, com subtotal e checkbox do grupo
+- Se o scan não conseguiu ler algo, um aviso lista os erros em vez de mostrar uma lista incompleta em silêncio
 
 ### 3. Selecionar
-Marque as checkboxes dos itens que quiser limpar. Use o checkbox no header pra selecionar tudo. O rodapé mostra **quantos itens** e o **total em bytes**.
+Clique na linha (ou na checkbox) dos itens que quiser limpar. O checkbox no header seleciona tudo o que está visível com o filtro atual. O rodapé mostra **quantos itens** e o **total em bytes**, e o gauge do dashboard projeta o espaço livre após limpar a seleção.
 
 ### 4. Preview
-Clique **"Enviar para Lixeira"**. Um diálogo mostra a lista final + total agregado, com **Cancelar** ou **Confirmar e limpar**.
+Clique **"Enviar para Lixeira"**. Um diálogo mostra a lista final (com notas, alertas de itens em uso recente e, quando a limpeza é parcial, os subcaminhos que serão removidos) + total agregado, com **Cancelar** ou **Enviar N itens para a Lixeira**.
 
 ### 5. Limpeza
 Após confirmar, um overlay mostra progresso em tempo real:
@@ -111,7 +116,7 @@ Abra a **Lixeira** do macOS → botão direito no item → **Colocar de volta**.
 | Categoria | O que faz |
 |---|---|
 | **Caches de browsers e apps** | Spotify, Arc, Chrome, updaters (Figma/Beekeeper/Gather), Playwright, TypeScript, CloudKit |
-| **Ferramentas de dev** | pnpm store, npm cache, `~/.cache`, Gradle |
+| **Ferramentas de dev** | pnpm store (`~/Library/pnpm/store`), npm cache, `~/.cache`, caches do Gradle (`~/.gradle/caches`) |
 | **Docker** | Info sobre `Docker.raw` (sparse) + estimativa de `docker system prune -a --volumes` |
 | **Wallpapers dinâmicos** | Vídeos aerials em `~/Library/Application Support/com.apple.wallpaper/aerials/videos` — **preserva o wallpaper ativo** |
 
@@ -126,7 +131,7 @@ Abra a **Lixeira** do macOS → botão direito no item → **Colocar de volta**.
 |---|---|
 | **Apps não abertos há tempos** | `/Applications/*.app` sem uso há mais de 180 dias (via `mdls -name kMDItemLastUsedDate`) |
 | **Restos de apps removidos** | Entradas em `~/Library/{Application Support, Caches, Containers, Group Containers, Preferences, Saved Application State, HTTPStorages, WebKit, Cookies, LaunchAgents}` cujo bundle id / nome não casa com nenhum `.app` instalado (descobertos via `mdfind` + `/Applications`, `~/Applications`, `/System/Applications`; `CFBundleIdentifier`/`CFBundleName` lidos do `Info.plist`). Ignora namespace `com.apple.*`; Launch Agents só entram se o programa apontado não existe mais. Helpers de apps instalados podem aparecer — por isso é review. |
-| **Arquivos grandes** | Top 30 arquivos > 500 MB no `$HOME` (via `mdfind`), excluindo `node_modules/`, `.git/`, envs virtuais, bundles (`*.app`, `*.photoslibrary`, etc.), `Library/Containers/com.docker.docker/` e `Library/CloudStorage/` |
+| **Arquivos grandes** | Top 30 arquivos > 500 MB no `$HOME` (via `mdfind`), excluindo `node_modules/`, `.git/`, envs virtuais, bundles (`*.app`, `*.photoslibrary`, etc.), `Library/Containers/com.docker.docker/`, `Library/CloudStorage/` e tudo que já aparece em outra categoria (pastas de cache, instaladores antigos de `~/Downloads`) |
 
 ---
 
@@ -141,8 +146,10 @@ Cinco garantias, aplicadas em **todo** delete:
 5. **Preview obrigatório na UI** — nenhum botão dispara clean sem passar pelo `PreviewDialog`.
 
 Extras:
-- Docker.raw marcado `cleanable: false` (é sparse — não faz sentido "deletar")
-- Se o plist do wallpaper estiver corrompido, o cleaner preserva **tudo** por precaução
+- Docker.raw marcado `cleanable: false` (é sparse — não faz sentido "deletar") e fora dos totais
+- Finder, Quick Look e listagem de pasta também passam por `assertAllowed()`
+- Se o plist do wallpaper estiver ilegível, ou indicar um aerial ativo que não dá pra identificar, o cleaner preserva **tudo** por precaução
+- Limpezas parciais (caches Electron, wallpapers) removem exatamente os caminhos que o scan listou — nada além do que o preview mostra
 - History log é best-effort — falha nele não aborta cleanup nem afeta bytes liberados reportados
 
 ---

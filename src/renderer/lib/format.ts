@@ -26,3 +26,12 @@ export function formatDate(iso: string | undefined): string {
   if (!iso) return '—'
   return dateFormatter.format(new Date(iso))
 }
+
+const relativeFormatter = new Intl.RelativeTimeFormat('pt-BR', { numeric: 'auto' })
+
+export function formatAge(iso: string): string {
+  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000)
+  if (days < 30) return relativeFormatter.format(-days, 'day')
+  if (days < 365) return relativeFormatter.format(-Math.floor(days / 30), 'month')
+  return relativeFormatter.format(-Math.floor(days / 365), 'year')
+}

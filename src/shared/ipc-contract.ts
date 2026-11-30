@@ -20,12 +20,27 @@ export const CategoryMeta = z.object({
 })
 export type CategoryMeta = z.infer<typeof CategoryMeta>
 
+export const ItemKind = z.enum(['file', 'directory', 'command'])
+export type ItemKind = z.infer<typeof ItemKind>
+
+export const ChildEntry = z.object({
+  name: z.string(),
+  path: z.string(),
+  bytes: z.number().int().nonnegative(),
+  isDirectory: z.boolean(),
+})
+export type ChildEntry = z.infer<typeof ChildEntry>
+
 export const ScanItem = z.object({
   id: z.string(),
   label: z.string(),
   path: z.string(),
+  kind: ItemKind,
   bytes: z.number().int().nonnegative(),
   lastModified: z.string().datetime().optional(),
+  lastUsed: z.string().datetime().optional(),
+  group: z.string().optional(),
+  targets: z.array(ChildEntry).optional(),
   note: z.string().optional(),
   cleanable: z.boolean().default(true),
 })
@@ -36,9 +51,19 @@ export const ScanResult = z.object({
   scannedAt: z.string().datetime(),
   totalBytes: z.number().int().nonnegative(),
   items: z.array(ScanItem),
+  hiddenCount: z.number().int().nonnegative().default(0),
   errors: z.array(z.object({ path: z.string(), message: z.string() })),
 })
 export type ScanResult = z.infer<typeof ScanResult>
+
+export const PathRequest = z.object({ path: z.string().min(1) })
+export type PathRequest = z.infer<typeof PathRequest>
+
+export const ChildrenResult = z.object({
+  entries: z.array(ChildEntry),
+  hiddenCount: z.number().int().nonnegative(),
+})
+export type ChildrenResult = z.infer<typeof ChildrenResult>
 
 export const CategoryScanRequest = z.object({ categoryId: z.string() })
 export type CategoryScanRequest = z.infer<typeof CategoryScanRequest>
@@ -93,6 +118,9 @@ export const IpcChannel = {
   CategoryScan: 'category:scan',
   CategoryClean: 'category:clean',
   HistoryList: 'history:list',
+  ItemReveal: 'item:reveal',
+  ItemQuickLook: 'item:quick-look',
+  ItemChildren: 'item:children',
 } as const
 
 export type IpcChannel = (typeof IpcChannel)[keyof typeof IpcChannel]

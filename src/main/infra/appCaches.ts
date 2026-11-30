@@ -1,6 +1,6 @@
 import { join } from 'node:path'
+import type { ChildEntry } from '@shared/ipc-contract'
 import { expandPath } from '../domain/safety'
-import { trashPath } from '../domain/trash'
 import { measurePath } from './du'
 
 const ELECTRON_CACHE_SUBDIRS = [
@@ -19,22 +19,14 @@ export type AppCacheTarget = {
   note?: string
 }
 
-const cacheSubpaths = (base: string): string[] =>
+export const cacheSubpaths = (base: string): string[] =>
   ELECTRON_CACHE_SUBDIRS.map((sub) => join(expandPath(base), sub))
 
-export async function measureAppCache(base: string): Promise<number> {
+export async function measureAppCache(base: string): Promise<ChildEntry[]> {
   const sizes = await Promise.all(cacheSubpaths(base).map((p) => measurePath(p)))
-  return sizes.reduce((sum, s) => sum + s.bytes, 0)
-}
-
-export async function cleanAppCache(base: string): Promise<number> {
-  let freed = 0
-  for (const dir of cacheSubpaths(base)) {
-    try {
-      freed += await trashPath(dir)
-    } catch {
-      // skip missing or locked subdir
-    }
-  }
-  return freed
+  return sizes.flatMap((size, index) =>
+    size.exists && size.bytes > 0
+      ? [{ name: ELECTRON_CACHE_SUBDIRS[index]!, path: size.path, bytes: size.bytes, isDirectory: true }]
+      : []
+  )
 }

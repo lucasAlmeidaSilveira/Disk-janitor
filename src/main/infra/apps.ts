@@ -2,7 +2,7 @@ import { readdir } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import type { ScanItem } from '@shared/ipc-contract'
 import { measurePath } from './du'
-import { tryRun } from './shell'
+import { readLastUsedDate } from './spotlight'
 
 const APPS_DIR = '/Applications'
 const UNUSED_THRESHOLD_DAYS = 180
@@ -14,17 +14,6 @@ async function listAppBundles(): Promise<string[]> {
     .map((e) => join(APPS_DIR, e.name))
 }
 
-async function readLastOpened(appPath: string): Promise<Date | null> {
-  const result = await tryRun('mdls', ['-raw', '-name', 'kMDItemLastUsedDate', appPath], {
-    timeoutMs: 5_000,
-  })
-  if (!result) return null
-  const value = result.stdout.trim()
-  if (!value || value === '(null)') return null
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? null : date
-}
-
 export async function scanUnusedApps(): Promise<ScanItem[]> {
   const bundles = await listAppBundles()
   const cutoff = Date.now() - UNUSED_THRESHOLD_DAYS * 86_400 * 1000
@@ -33,7 +22,7 @@ export async function scanUnusedApps(): Promise<ScanItem[]> {
   await Promise.all(
     bundles.map(async (bundlePath) => {
       const [lastOpened, size] = await Promise.all([
-        readLastOpened(bundlePath),
+        readLastUsedDate(bundlePath),
         measurePath(bundlePath),
       ])
       if (!size.exists || size.bytes === 0) return
@@ -45,12 +34,12 @@ export async function scanUnusedApps(): Promise<ScanItem[]> {
         id: `app:${basename(bundlePath, '.app')}`,
         label: basename(bundlePath, '.app'),
         path: bundlePath,
+        kind: 'file',
         bytes: size.bytes,
-        ...(lastOpened ? { lastModified: lastOpened.toISOString() } : {}),
         cleanable: true,
-        note: lastOpened
-          ? `Última vez aberto em ${lastOpened.toLocaleDateString('pt-BR')}`
-          : 'Nunca aberto (segundo Spotlight)',
+        ...(lastOpened
+          ? { lastUsed: lastOpened.toISOString() }
+          : { note: 'Nunca aberto (segundo Spotlight)' }),
       })
     })
   )

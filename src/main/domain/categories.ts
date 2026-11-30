@@ -1,14 +1,12 @@
-import { readdir } from 'node:fs/promises'
-import { basename, join } from 'node:path'
 import type { CategoryMeta, ScanItem } from '@shared/ipc-contract'
-import { cleanAppCache, measureAppCache, type AppCacheTarget } from '../infra/appCaches'
+import { cacheSubpaths, measureAppCache, type AppCacheTarget } from '../infra/appCaches'
 import { scanAppLeftovers } from '../infra/appLeftovers'
 import { scanUnusedApps } from '../infra/apps'
 import { pruneDocker, readDockerState } from '../infra/docker'
 import { scanOldInstallers } from '../infra/downloads'
 import { measurePath } from '../infra/du'
 import { scanLargeFiles } from '../infra/largeFiles'
-import { activeWallpaperIds } from '../infra/wallpaper'
+import { listInactiveWallpapers } from '../infra/wallpaper'
 import { expandPath } from './safety'
 import { trashChildren, trashPath } from './trash'
 
@@ -22,6 +20,7 @@ type Target = {
 type ScanOutput = {
   items: ScanItem[]
   errors: Array<{ path: string; message: string }>
+  hiddenCount?: number
 }
 
 export type Category = {
@@ -44,6 +43,7 @@ const measureTargets = async (targets: readonly Target[]): Promise<ScanOutput> =
           id: target.id,
           label: target.label,
           path: expanded,
+          kind: 'directory',
           bytes: size.bytes,
           cleanable: true,
           ...(target.note ? { note: target.note } : {}),
@@ -72,33 +72,50 @@ const BROWSER_TARGETS: Target[] = [
 ]
 
 const DEV_TARGETS: Target[] = [
-  { id: 'pnpm', label: 'pnpm store', path: '~/Library/pnpm' },
+  { id: 'pnpm', label: 'pnpm store', path: '~/Library/pnpm/store' },
   { id: 'npm', label: 'npm cache', path: '~/.npm' },
   { id: 'cache', label: '~/.cache', path: '~/.cache' },
-  { id: 'gradle', label: 'Gradle caches', path: '~/.gradle' },
+  { id: 'gradle', label: 'Gradle caches', path: '~/.gradle/caches' },
 ]
 
-const WALLPAPER_TARGET: Target = {
+const WALLPAPER_TARGET = {
   id: 'aerials',
   label: 'Aerial wallpaper videos',
   path: '~/Library/Application Support/com.apple.wallpaper/aerials/videos',
-  note: 'Vídeos de wallpapers dinâmicos. Preserva o wallpaper atualmente ativo.',
-}
+  note: 'Vídeos de wallpapers dinâmicos. O wallpaper ativo fica de fora da contagem e da limpeza.',
+} satisfies Target
 
 const cleanChildren = (item: ScanItem) => trashChildren(item.path)
 
-const cleanWallpaperItem = async (item: ScanItem): Promise<number> => {
-  const active = await activeWallpaperIds()
-  const dir = expandPath(item.path)
-  const entries = await readdir(dir).catch(() => [])
+const scanWallpapers = async (): Promise<ScanOutput> => {
+  const directory = expandPath(WALLPAPER_TARGET.path)
+  const targets = await listInactiveWallpapers(directory)
+  if (targets.length === 0) return { items: [], errors: [] }
+  return {
+    items: [
+      {
+        id: WALLPAPER_TARGET.id,
+        label: WALLPAPER_TARGET.label,
+        path: directory,
+        kind: 'directory',
+        bytes: targets.reduce((sum, target) => sum + target.bytes, 0),
+        targets,
+        cleanable: true,
+        note: WALLPAPER_TARGET.note,
+      },
+    ],
+    errors: [],
+  }
+}
+
+// Trashes exactly what the scan listed, so the preview never understates what gets removed
+const cleanTargets = async (item: ScanItem): Promise<number> => {
   let freed = 0
-  for (const entry of entries) {
-    const uuid = basename(entry, '.mov').toUpperCase()
-    if (active.has(uuid)) continue
+  for (const target of item.targets ?? []) {
     try {
-      freed += await trashPath(join(dir, entry))
+      freed += await trashPath(target.path)
     } catch {
-      // skip locked file
+      // skip missing or locked entry
     }
   }
   return freed
@@ -164,13 +181,15 @@ const scanAppCaches = async (): Promise<ScanOutput> => {
   const items: ScanItem[] = []
   await Promise.all(
     APP_CACHE_TARGETS.map(async (target) => {
-      const bytes = await measureAppCache(target.base)
-      if (bytes <= 0) return
+      const targets = await measureAppCache(target.base)
+      if (targets.length === 0) return
       items.push({
         id: target.id,
         label: target.label,
         path: expandPath(target.base),
-        bytes,
+        kind: 'directory',
+        bytes: targets.reduce((sum, cache) => sum + cache.bytes, 0),
+        targets,
         cleanable: true,
         ...(target.note ? { note: target.note } : {}),
       })
@@ -180,10 +199,17 @@ const scanAppCaches = async (): Promise<ScanOutput> => {
   return { items, errors: [] }
 }
 
-const cleanAppCacheItem = async (item: ScanItem): Promise<number> => {
-  const target = APP_CACHE_TARGETS.find((t) => t.id === item.id)
-  if (!target) return 0
-  return cleanAppCache(target.base)
+const COVERED_BY_OTHER_CATEGORIES: string[] = [
+  ...[...BROWSER_TARGETS, ...DEV_TARGETS, WALLPAPER_TARGET].map((target) => expandPath(target.path)),
+  ...APP_CACHE_TARGETS.flatMap((target) => cacheSubpaths(target.base)),
+].map((directory) => directory + '/')
+
+const scanLargeFilesDeduped = async (): Promise<ScanOutput> => {
+  const installers = new Set((await scanOldInstallers()).map((item) => item.path))
+  return scanLargeFiles(
+    (path) =>
+      installers.has(path) || COVERED_BY_OTHER_CATEGORIES.some((root) => path.startsWith(root))
+  )
 }
 
 const CATEGORIES: Category[] = [
@@ -202,7 +228,7 @@ const CATEGORIES: Category[] = [
     meta: {
       id: 'dev-tools',
       label: 'Ferramentas de dev',
-      description: 'pnpm store, npm cache, ~/.cache. Regenera quando você rodar os projetos.',
+      description: 'pnpm store, npm cache, ~/.cache, caches do Gradle. Regenera quando você rodar os projetos.',
       tier: 'safe',
       icon: 'terminal',
     },
@@ -225,6 +251,7 @@ const CATEGORIES: Category[] = [
           id: 'docker-raw',
           label: 'Docker.raw (uso real)',
           path: state.raw.path,
+          kind: 'file',
           bytes: state.raw.bytes,
           cleanable: false,
           note: 'Sparse file — o tamanho real cresce e encolhe com o uso da VM.',
@@ -235,6 +262,7 @@ const CATEGORIES: Category[] = [
           id: 'docker-reclaimable',
           label: 'Recuperável via prune',
           path: 'docker system prune -a --volumes',
+          kind: 'command',
           bytes: state.reclaimableBytes,
           cleanable: true,
           note: state.daemonRunning
@@ -254,8 +282,8 @@ const CATEGORIES: Category[] = [
       tier: 'safe',
       icon: 'image',
     },
-    scan: () => measureTargets([WALLPAPER_TARGET]),
-    cleanItem: cleanWallpaperItem,
+    scan: scanWallpapers,
+    cleanItem: cleanTargets,
   },
   {
     meta: {
@@ -266,7 +294,7 @@ const CATEGORIES: Category[] = [
       icon: 'layers',
     },
     scan: scanAppCaches,
-    cleanItem: cleanAppCacheItem,
+    cleanItem: cleanTargets,
   },
   {
     meta: {
@@ -306,11 +334,12 @@ const CATEGORIES: Category[] = [
     meta: {
       id: 'large-files',
       label: 'Arquivos grandes',
-      description: 'Top 30 arquivos com mais de 500 MB no seu $HOME (excluindo bundles e dev cruft).',
+      description:
+        'Top 30 arquivos com mais de 500 MB no seu $HOME (excluindo bundles, dev cruft e o que já aparece em outras categorias).',
       tier: 'review',
       icon: 'file',
     },
-    scan: async () => ({ items: await scanLargeFiles(), errors: [] }),
+    scan: scanLargeFilesDeduped,
     cleanItem: (item) => trashPath(item.path),
   },
 ]

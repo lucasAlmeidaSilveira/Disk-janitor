@@ -2,6 +2,7 @@ import { app, BrowserWindow, shell } from 'electron'
 import { join } from 'node:path'
 import { registerCleanHandlers } from './ipc/clean.handler'
 import { registerHistoryHandlers } from './ipc/history.handler'
+import { registerInspectHandlers } from './ipc/inspect.handler'
 import { registerScanHandlers } from './ipc/scan.handler'
 
 const isDev = !app.isPackaged
@@ -52,6 +53,7 @@ app.whenReady().then(() => {
   registerScanHandlers()
   registerCleanHandlers()
   registerHistoryHandlers()
+  registerInspectHandlers()
   createMainWindow()
 
   app.on('activate', () => {

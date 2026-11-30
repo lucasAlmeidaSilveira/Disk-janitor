@@ -1,13 +1,13 @@
-import { ArrowLeft, Info, RefreshCw, Loader2 } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, Info, RefreshCw, Loader2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
-import type { CategoryMeta, ScanItem, ScanResult } from '@shared/ipc-contract'
+import type { CategoryMeta, ScanResult } from '@shared/ipc-contract'
 import { Button } from '@renderer/components/ui/button'
-import { Checkbox } from '@renderer/components/ui/checkbox'
 import { CleanupBar } from '@renderer/components/CleanupBar'
+import { ItemTable } from '@renderer/components/ItemTable'
 import { PreviewDialog } from '@renderer/components/PreviewDialog'
 import { SafetyBadge } from '@renderer/components/SafetyBadge'
-import { formatBytes, formatDate, formatPath } from '@renderer/lib/format'
+import { formatBytes, formatPath } from '@renderer/lib/format'
 import { useScanStore } from '@renderer/store/scan.store'
 import { useSelectionStore } from '@renderer/store/selection.store'
 
@@ -31,7 +31,7 @@ export function CategoryView({ category, scan }: CategoryViewProps) {
 
   const selectedIds = useSelectionStore((s) => s.selection[category.id])
   const toggle = useSelectionStore((s) => s.toggle)
-  const setAll = useSelectionStore((s) => s.setAll)
+  const setMany = useSelectionStore((s) => s.setMany)
   const clear = useSelectionStore((s) => s.clear)
 
   const [previewOpen, setPreviewOpen] = useState(false)
@@ -43,8 +43,6 @@ export function CategoryView({ category, scan }: CategoryViewProps) {
   const selected = selectedIds ?? new Set<string>()
   const selectedItems = cleanableItems.filter((i) => selected.has(i.id))
   const selectedBytes = selectedItems.reduce((sum, i) => sum + i.bytes, 0)
-  const allSelected = cleanableItems.length > 0 && selected.size === cleanableItems.length
-  const someSelected = selected.size > 0 && !allSelected
 
   const handleClean = async () => {
     setPreviewOpen(false)
@@ -98,26 +96,34 @@ export function CategoryView({ category, scan }: CategoryViewProps) {
             <p>{TIER_EXPLANATION[category.tier]}</p>
           </div>
 
+          {scan && scan.errors.length > 0 && (
+            <div className="flex items-start gap-3 rounded-lg border border-caution/40 bg-caution/10 px-4 py-3 text-sm">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-caution" />
+              <div className="min-w-0">
+                <p className="font-medium">
+                  O scan não conseguiu ler tudo — a lista abaixo pode estar incompleta.
+                </p>
+                <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+                  {scan.errors.map((error) => (
+                    <li key={error.path} className="break-words">
+                      <span className="font-mono">{formatPath(error.path)}</span> · {error.message}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          )}
+
           {!scan ? (
             <EmptyState onScan={() => runScan(category.id)} loading={loading} />
           ) : scan.items.length === 0 ? (
-            <NothingFound />
+            scan.errors.length === 0 && <NothingFound />
           ) : (
             <ItemTable
               scan={scan}
-              cleanableItems={cleanableItems}
-              isSelected={(id) => selected.has(id)}
+              selected={selected}
               onToggle={(id) => toggle(category.id, id)}
-              allSelected={allSelected}
-              someSelected={someSelected}
-              onToggleAll={() =>
-                allSelected
-                  ? clear(category.id)
-                  : setAll(
-                      category.id,
-                      cleanableItems.map((i) => i.id)
-                    )
-              }
+              onSetMany={(ids, value) => setMany(category.id, ids, value)}
             />
           )}
         </div>
@@ -136,6 +142,7 @@ export function CategoryView({ category, scan }: CategoryViewProps) {
       <PreviewDialog
         open={previewOpen}
         items={selectedItems}
+        tier={category.tier}
         onCancel={() => setPreviewOpen(false)}
         onConfirm={handleClean}
       />
@@ -164,91 +171,6 @@ function NothingFound() {
   return (
     <div className="rounded-xl border border-dashed border-border/70 p-10 text-center">
       <p className="text-sm text-muted-foreground">Nada encontrado nesta categoria.</p>
-    </div>
-  )
-}
-
-type ItemTableProps = {
-  scan: ScanResult
-  cleanableItems: ScanItem[]
-  isSelected: (id: string) => boolean
-  onToggle: (id: string) => void
-  allSelected: boolean
-  someSelected: boolean
-  onToggleAll: () => void
-}
-
-function ItemTable({
-  scan,
-  cleanableItems,
-  isSelected,
-  onToggle,
-  allSelected,
-  someSelected,
-  onToggleAll,
-}: ItemTableProps) {
-  return (
-    <div className="overflow-hidden rounded-xl border border-border/60 bg-card/60">
-      <table className="w-full table-fixed text-sm">
-        <thead className="border-b border-border/60 text-xs uppercase tracking-wide text-muted-foreground">
-          <tr>
-            <th className="w-12 px-4 py-3 text-left font-medium">
-              <Checkbox
-                aria-label="Selecionar todos"
-                checked={allSelected ? true : someSelected ? 'indeterminate' : false}
-                onCheckedChange={onToggleAll}
-                disabled={cleanableItems.length === 0}
-              />
-            </th>
-            <th className="w-[38%] px-4 py-3 text-left font-medium">Item</th>
-            <th className="px-4 py-3 text-left font-medium">Caminho</th>
-            <th className="w-28 px-4 py-3 text-right font-medium">Tamanho</th>
-          </tr>
-        </thead>
-        <tbody>
-          {scan.items.map((item) => {
-            const disabled = item.cleanable === false
-            const checked = disabled ? false : isSelected(item.id)
-            return (
-              <tr
-                key={item.id}
-                className="border-b border-border/40 transition-colors last:border-0 hover:bg-muted/20"
-              >
-                <td className="px-4 py-3">
-                  <Checkbox
-                    aria-label={`Selecionar ${item.label}`}
-                    checked={checked}
-                    onCheckedChange={() => !disabled && onToggle(item.id)}
-                    disabled={disabled}
-                  />
-                </td>
-                <td className="px-4 py-3">
-                  <div className="break-words font-medium">{item.label}</div>
-                  {item.note && (
-                    <div className="mt-0.5 break-words text-xs text-muted-foreground">{item.note}</div>
-                  )}
-                </td>
-                <td className="break-all px-4 py-3 font-mono text-xs text-muted-foreground">
-                  {formatPath(item.path)}
-                </td>
-                <td className="whitespace-nowrap px-4 py-3 text-right font-mono font-medium tabular-nums">
-                  {formatBytes(item.bytes)}
-                </td>
-              </tr>
-            )
-          })}
-        </tbody>
-        <tfoot className="border-t border-border/60 bg-muted/30">
-          <tr>
-            <td colSpan={3} className="px-4 py-3 text-sm text-muted-foreground">
-              Total · escaneado {formatDate(scan.scannedAt)}
-            </td>
-            <td className="px-4 py-3 text-right font-mono text-base font-semibold tabular-nums">
-              {formatBytes(scan.totalBytes)}
-            </td>
-          </tr>
-        </tfoot>
-      </table>
     </div>
   )
 }

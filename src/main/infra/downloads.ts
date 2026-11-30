@@ -32,10 +32,10 @@ export async function scanOldInstallers(): Promise<ScanItem[]> {
         id: `dl:${entry.name}`,
         label: entry.name,
         path: fullPath,
+        kind: 'file',
         bytes: stats.blocks * 512,
         lastModified: stats.mtime.toISOString(),
         cleanable: true,
-        note: `Modificado em ${stats.mtime.toLocaleDateString('pt-BR')}`,
       })
     })
   )

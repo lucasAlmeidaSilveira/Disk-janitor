@@ -261,13 +261,26 @@ const findOrphans = (location: Location, library: string, index: OwnershipIndex)
   }
 }
 
-const RECENT_DAYS = 7
+// Extensions and helpers (com.vendor.App.Widget) belong with their app (com.vendor.App).
+// Group containers carry a Team ID and a "group." prefix that the app's other leftovers don't.
+const appKeyOf = (key: string): string => {
+  const bare = key.replace(TEAM_ID_RE, '$2').replace(/^group\./, '')
+  const [, vendor, app] = BUNDLE_ID_RE.test(bare) ? bare.toLowerCase().split('.') : []
+  return vendor && app ? `${vendor}.${app}` : normalizeName(bare)
+}
 
-const describeModified = (modified: Date): string => {
-  const days = Math.floor((Date.now() - modified.getTime()) / 86_400_000)
-  if (days < 1) return 'modificado hoje — ainda em uso?'
-  if (days <= RECENT_DAYS) return `modificado há ${days} dia${days > 1 ? 's' : ''} — ainda em uso?`
-  return `modificado em ${modified.toLocaleDateString('pt-BR')}`
+// A folder named after the app ("REAPER") joins the bundle-id group of that app ("cockos.reaper")
+const joinNamedFoldersToBundles = (items: ScanItem[]): void => {
+  const bundleGroupsByApp = new Map<string, Set<string>>()
+  for (const { group } of items) {
+    const app = group!.split('.')[1]
+    if (!app) continue
+    bundleGroupsByApp.set(app, (bundleGroupsByApp.get(app) ?? new Set()).add(group!))
+  }
+  for (const item of items) {
+    const candidates = bundleGroupsByApp.get(item.group!)
+    if (candidates?.size === 1) item.group = [...candidates][0]!
+  }
 }
 
 async function toScanItem(candidate: Candidate): Promise<ScanItem | null> {
@@ -276,17 +289,16 @@ async function toScanItem(candidate: Candidate): Promise<ScanItem | null> {
     stat(candidate.path).catch(() => null),
   ])
   if (!size.exists) return null
-  const modified = stats?.mtime
   return {
     id: `leftover:${candidate.path}`,
     label: candidate.key,
     path: candidate.path,
+    kind: stats?.isDirectory() ? 'directory' : 'file',
     bytes: size.bytes,
-    ...(modified ? { lastModified: modified.toISOString() } : {}),
+    ...(stats ? { lastModified: stats.mtime.toISOString() } : {}),
+    group: appKeyOf(candidate.key),
     cleanable: true,
-    note: modified
-      ? `${candidate.location.label} · ${describeModified(modified)}`
-      : candidate.location.label,
+    note: candidate.location.label,
   }
 }
 
@@ -294,12 +306,11 @@ async function toScanItem(candidate: Candidate): Promise<ScanItem | null> {
 const sortGroupedByApp = (items: ScanItem[]): ScanItem[] => {
   const groupBytes = new Map<string, number>()
   for (const item of items) {
-    const group = normalizeName(item.label)
-    groupBytes.set(group, (groupBytes.get(group) ?? 0) + item.bytes)
+    groupBytes.set(item.group!, (groupBytes.get(item.group!) ?? 0) + item.bytes)
   }
   return items.sort((a, b) => {
-    const ga = normalizeName(a.label)
-    const gb = normalizeName(b.label)
+    const ga = a.group!
+    const gb = b.group!
     if (ga !== gb) {
       const diff = groupBytes.get(gb)! - groupBytes.get(ga)!
       return diff !== 0 ? diff : ga.localeCompare(gb)
@@ -316,6 +327,9 @@ export async function scanAppLeftovers(): Promise<ScanItem[]> {
     await Promise.all(LOCATIONS.map((location) => findOrphans(location, library, index)))
   ).flat()
 
-  const items = await Promise.all(candidates.map(toScanItem))
-  return sortGroupedByApp(items.filter((item): item is ScanItem => item !== null))
+  const items = (await Promise.all(candidates.map(toScanItem))).filter(
+    (item): item is ScanItem => item !== null
+  )
+  joinNamedFoldersToBundles(items)
+  return sortGroupedByApp(items)
 }

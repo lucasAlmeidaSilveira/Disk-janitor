@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type {
   CategoryMeta,
+  ChildrenResult,
   CleanupProgress,
   CleanupResult,
   DiskUsage,
@@ -17,6 +18,11 @@ const api = {
   cleanCategory: (categoryId: string, itemIds: string[]): Promise<CleanupResult> =>
     ipcRenderer.invoke(IpcChannel.CategoryClean, { categoryId, itemIds }),
   listHistory: (): Promise<HistoryEntry[]> => ipcRenderer.invoke(IpcChannel.HistoryList),
+  revealItem: (path: string): Promise<void> => ipcRenderer.invoke(IpcChannel.ItemReveal, { path }),
+  quickLookItem: (path: string): Promise<void> =>
+    ipcRenderer.invoke(IpcChannel.ItemQuickLook, { path }),
+  listChildren: (path: string): Promise<ChildrenResult> =>
+    ipcRenderer.invoke(IpcChannel.ItemChildren, { path }),
   onCleanupProgress: (callback: (progress: CleanupProgress) => void): (() => void) => {
     const listener = (_event: unknown, progress: CleanupProgress) => callback(progress)
     ipcRenderer.on(IpcEvent.CleanupProgress, listener)

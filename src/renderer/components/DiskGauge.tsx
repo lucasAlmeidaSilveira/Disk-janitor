@@ -3,10 +3,11 @@ import type { DiskUsage } from '@shared/ipc-contract'
 import { formatBytes, formatPercent } from '@renderer/lib/format'
 import { cn } from '@renderer/lib/utils'
 
-type DiskGaugeProps = { disk: DiskUsage | null; loading?: boolean }
+type DiskGaugeProps = { disk: DiskUsage | null; loading?: boolean; selectedBytes?: number }
 
-export function DiskGauge({ disk, loading }: DiskGaugeProps) {
+export function DiskGauge({ disk, loading, selectedBytes = 0 }: DiskGaugeProps) {
   const usedPct = disk ? Math.min(100, (disk.usedBytes / disk.totalBytes) * 100) : 0
+  const selectedPct = disk ? Math.min(usedPct, (selectedBytes / disk.totalBytes) * 100) : 0
   const tone = usedPct > 85 ? 'high' : usedPct > 70 ? 'mid' : 'low'
 
   return (
@@ -26,19 +27,38 @@ export function DiskGauge({ disk, loading }: DiskGaugeProps) {
             {disk ? formatBytes(disk.freeBytes) : loading ? '...' : '—'}
           </p>
           <p className="text-xs text-muted-foreground">livres</p>
+          {disk && selectedBytes > 0 && (
+            <p className="mt-1 text-xs text-safe">
+              <span className="font-mono tabular-nums">
+                {formatBytes(disk.freeBytes + selectedBytes)}
+              </span>{' '}
+              após limpar a seleção
+            </p>
+          )}
         </div>
       </header>
 
       <div className="mt-6">
-        <div className="relative h-3 overflow-hidden rounded-full bg-secondary/60">
+        <div className="flex h-3 overflow-hidden rounded-full bg-secondary/60">
           <div
             className={cn(
-              'h-full rounded-full transition-[width] duration-500',
+              'h-full transition-[width] duration-500',
+              selectedPct === 0 && 'rounded-r-full',
               tone === 'low' && 'bg-[hsl(var(--safe))]',
               tone === 'mid' && 'bg-[hsl(var(--caution))]',
               tone === 'high' && 'bg-[hsl(var(--review))]'
             )}
-            style={{ width: `${usedPct}%` }}
+            style={{ width: `${usedPct - selectedPct}%` }}
+          />
+          <div
+            title="Espaço ocupado pelos itens selecionados para limpeza"
+            className={cn(
+              'h-full rounded-r-full opacity-35 transition-[width] duration-500',
+              tone === 'low' && 'bg-[hsl(var(--safe))]',
+              tone === 'mid' && 'bg-[hsl(var(--caution))]',
+              tone === 'high' && 'bg-[hsl(var(--review))]'
+            )}
+            style={{ width: `${selectedPct}%` }}
           />
         </div>
         <div className="mt-3 flex justify-between text-xs text-muted-foreground">

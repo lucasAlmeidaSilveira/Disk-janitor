@@ -3,10 +3,8 @@ import { create } from 'zustand'
 type SelectionState = {
   selection: Record<string, Set<string>>
   toggle: (categoryId: string, itemId: string) => void
-  setAll: (categoryId: string, itemIds: string[]) => void
+  setMany: (categoryId: string, itemIds: string[], selected: boolean) => void
   clear: (categoryId: string) => void
-  isSelected: (categoryId: string, itemId: string) => boolean
-  selectedIds: (categoryId: string) => string[]
 }
 
 export const useSelectionStore = create<SelectionState>((set, get) => ({
@@ -19,21 +17,18 @@ export const useSelectionStore = create<SelectionState>((set, get) => ({
     set({ selection: { ...get().selection, [categoryId]: current } })
   },
 
-  setAll: (categoryId, itemIds) => {
-    set({ selection: { ...get().selection, [categoryId]: new Set(itemIds) } })
+  setMany: (categoryId, itemIds, selected) => {
+    const current = new Set(get().selection[categoryId] ?? [])
+    for (const id of itemIds) {
+      if (selected) current.add(id)
+      else current.delete(id)
+    }
+    set({ selection: { ...get().selection, [categoryId]: current } })
   },
 
   clear: (categoryId) => {
     const next = { ...get().selection }
     delete next[categoryId]
     set({ selection: next })
-  },
-
-  isSelected: (categoryId, itemId) => {
-    return get().selection[categoryId]?.has(itemId) ?? false
-  },
-
-  selectedIds: (categoryId) => {
-    return Array.from(get().selection[categoryId] ?? [])
   },
 }))

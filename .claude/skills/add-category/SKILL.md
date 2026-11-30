@@ -20,7 +20,7 @@ Ask the user (or infer):
 Which fits?
 
 - **Fixed paths** (like Spotify cache, npm cache): reuse `measureTargets(TARGETS)` with a `Target[]` const.
-- **Enumeration** (like `/Applications/*.app` or `~/Downloads/*.dmg`): write a scanner in `src/main/infra/<name>.ts` returning `ScanItem[]`.
+- **Enumeration** (like `/Applications/*.app` or `~/Downloads/*.dmg`): write a scanner in `src/main/infra/<name>.ts` returning `ScanItem[]`. Every item needs `kind` (`file`, `directory`, or `command` when `path` is not a real path). Optional fields the UI already renders: `lastModified`/`lastUsed` (activity column), `group` (rows grouped with subtotal), `targets` (the exact subpaths removed when the clean is partial).
 - **External tool** (like `docker system df` or `mdfind`): wrap the tool in `src/main/infra/<name>.ts`.
 
 ## Decide the clean strategy
@@ -28,7 +28,7 @@ Which fits?
 - **Trash children of a dir**: `cleanItem: (item) => trashChildren(item.path)` (works for cache dirs)
 - **Trash single file**: `cleanItem: (item) => trashPath(item.path)` (works for individual files)
 - **External tool**: `cleanItem: async (item) => { ... custom logic ... }` (like Docker's `pruneDocker()`)
-- **Filtered iteration**: iterate children, skip some, trash rest (like wallpaper's `activeWallpaperIds` filter)
+- **Filtered iteration**: iterate children, skip some, trash rest (like wallpaper's `listInactiveWallpapers`, shared by scan and clean so the size shown matches what is removed)
 
 ## Checklist
 

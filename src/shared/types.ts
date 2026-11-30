@@ -2,6 +2,7 @@ export type {
   SafetyTier,
   DiskUsage,
   CategoryMeta,
+  ItemKind,
   ScanItem,
   ScanResult,
   CategoryScanRequest,
@@ -10,4 +11,7 @@ export type {
   CleanupProgress,
   CleanupFailure,
   HistoryEntry,
+  PathRequest,
+  ChildEntry,
+  ChildrenResult,
 } from './ipc-contract'
