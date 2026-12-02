@@ -9,10 +9,9 @@
 </p>
 
 <p align="center">
-  <img alt="Platform" src="https://img.shields.io/badge/platform-macOS%20Apple%20Silicon-black" />
-  <img alt="Electron" src="https://img.shields.io/badge/Electron-34-47848F?logo=electron&logoColor=white" />
-  <img alt="React" src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black" />
-  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5.7-3178C6?logo=typescript&logoColor=white" />
+  <img alt="Platform" src="https://img.shields.io/badge/platform-macOS%2014%2B%20Apple%20Silicon-black" />
+  <img alt="Swift" src="https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white" />
+  <img alt="SwiftUI" src="https://img.shields.io/badge/UI-SwiftUI-0D96F6?logo=swift&logoColor=white" />
   <img alt="Status" src="https://img.shields.io/badge/status-personal%20project-blueviolet" />
 </p>
 
@@ -41,7 +40,9 @@ Resolve o problema clássico de "onde foi meu espaço em disco?" e permite limpa
 - **Tiers de segurança** — cada categoria é marcada como 🟢 safe, 🟡 caution ou 🔴 review
 - **Preview obrigatório** — nada é apagado sem você ver a lista final e confirmar
 - **Lixeira, sempre** — todos os deletes vão pra Lixeira do macOS; restauráveis enquanto ela não for esvaziada
+- **Esvaziar Lixeira** — mostra quanto a Lixeira ocupa e esvazia pelo Finder, com confirmação própria (a única ação irreversível do app)
 - **Histórico** — cada limpeza é logada (categoria, bytes liberados, timestamp, itens)
+- **Nativo** — SwiftUI, `.app` de ~4 MB, sem runtime embutido
 
 ---
 
@@ -49,17 +50,16 @@ Resolve o problema clássico de "onde foi meu espaço em disco?" e permite limpa
 
 ### Opção A — Build local (recomendado)
 
-**Requisitos:** macOS Sonoma+ em Apple Silicon, Node ≥ 20, pnpm ≥ 9.
+**Requisitos:** macOS 14 (Sonoma)+ em Apple Silicon e as Command Line Tools da Apple com Swift 6 (`xcode-select --install`). Não precisa do Xcode.
 
 ```bash
 git clone https://github.com/<seu-user>/disk-janitor.git
 cd disk-janitor
-pnpm install
-pnpm dist
-codesign --deep --force --sign - "dist/mac-arm64/Disk Janitor.app"
-ditto "dist/mac-arm64/Disk Janitor.app" "/Applications/Disk Janitor.app"
-open "/Applications/Disk Janitor.app"
+scripts/setup-signing.sh   # uma vez por Mac
+scripts/install.sh
 ```
+
+`setup-signing.sh` cria nas suas Chaves um certificado local, "Disk Janitor Local Signing", usado só pra assinar o app. O macOS pede sua senha duas vezes: pra confiar no certificado e pra liberar o `codesign` (escolha "Sempre Permitir"). `install.sh` compila em release, monta `build/Disk Janitor.app`, assina com esse certificado, fecha o app se estiver aberto, manda a versão antiga de `/Applications` pra Lixeira, copia a nova e abre.
 
 ### Opção B — `.app` pronto
 
@@ -67,12 +67,20 @@ Arraste `Disk Janitor.app` pra `/Applications/` e abra pelo Launchpad ou Spotlig
 
 **Primeira abertura**: se o macOS reclamar de "desenvolvedor não verificado" (Gatekeeper), clique direito no app → **Abrir** → confirmar. Só precisa uma vez.
 
+### Permissões
+
+Dê **Acesso Total ao Disco** ao app uma vez: Ajustes do Sistema → Privacidade e Segurança → Acesso Total ao Disco → **+** → Disk Janitor. Sem ele, o macOS pergunta a cada abertura se o app pode acessar "dados de outros apps" (esse consentimento só vale até o app fechar) e também pede acesso à Mesa, Documentos e Downloads.
+
+Fora isso, o macOS pergunta uma única vez se o app pode controlar o Finder (na primeira vez que você esvazia a Lixeira) e, se você mandar um app pra Lixeira, se ele pode gerenciar apps.
+
+Como o app é sempre assinado com o mesmo certificado local, essas permissões continuam valendo depois de rebuilds e reinstalações. Se o certificado for recriado, elas precisam ser dadas de novo.
+
 ---
 
 ## Como usar
 
 ### 1. Diagnóstico
-A janela tem duas partes: à esquerda, a **barra lateral** com o resumo do disco e a lista de categorias; à direita, o que estiver selecionado. Ao abrir, a direita mostra a **Visão geral**: o gauge do disco (usado/livre/porcentagem, com cor por saturação), o potencial por nível de risco e a legenda dos níveis.
+A janela tem duas partes: à esquerda, a **barra lateral** com o resumo do disco e a lista de categorias; à direita, o que estiver selecionado. Ao abrir, a direita mostra a **Visão geral**: o gauge do disco (usado/livre/porcentagem, com cor por saturação), o card da Lixeira, o potencial por nível de risco e a legenda dos níveis.
 
 - Clique **"Escanear tudo"** pra rodar todas as categorias em paralelo (escanear é só leitura).
 - Ou clique numa categoria da lista e depois em **"Escanear agora"**.
@@ -95,7 +103,7 @@ Clique numa categoria da lista (ou navegue com as setas ↑/↓). A lista contin
 Clique na linha (ou na checkbox) dos itens que quiser limpar. O checkbox no header seleciona tudo o que está visível com o filtro atual. O rodapé mostra **quantos itens** e o **total em bytes**, e o resumo do disco na barra lateral projeta o espaço livre após limpar a seleção. Na lista, um contador ao lado da categoria indica quantos itens estão selecionados nela.
 
 ### 4. Preview
-Clique **"Enviar para Lixeira"**. Um diálogo mostra a lista final (com notas, alertas de apps abertos e de itens em uso recente e, quando a limpeza é parcial, os subcaminhos que serão removidos) + total agregado, com **Cancelar** ou **Enviar N itens para a Lixeira**.
+Clique **"Enviar para Lixeira"**. Uma janela mostra a lista final (com notas, alertas de apps abertos e de itens em uso recente e, quando a limpeza é parcial, os subcaminhos que serão removidos) + total agregado, com **Cancelar** ou **Enviar N itens para a Lixeira**. Itens que rodam um comando (como `$ docker system prune`) ganham um aviso em vermelho: o que eles removem não passa pela Lixeira.
 
 ### 5. Limpeza
 Após confirmar, um overlay mostra progresso em tempo real:
@@ -103,13 +111,18 @@ Após confirmar, um overlay mostra progresso em tempo real:
 - Barra de progresso
 - Bytes liberados até o momento
 
-Ao terminar, um toast confirma o resultado. O gauge do disco e o scan da categoria atualizam sozinhos.
+Ao terminar, um toast confirma o resultado. O gauge do disco, o card da Lixeira e o scan da categoria atualizam sozinhos.
 
 ### 6. Histórico
-O botão de relógio no rodapé da barra lateral abre um painel lateral com as últimas limpezas: categoria, bytes liberados, timestamp, itens com sucesso/falha.
+O botão de relógio no rodapé da barra lateral abre um painel com as últimas limpezas: categoria, bytes liberados, timestamp, itens com sucesso/falha. Quando a Lixeira é esvaziada pelo app, isso também entra no histórico.
 
-### 7. Se se arrepender
-Abra a **Lixeira** do macOS → botão direito no item → **Colocar de volta**. Funciona pra qualquer coisa que o app tenha enviado pra Lixeira e que ela ainda não tenha sido esvaziada.
+### 7. Esvaziar a Lixeira
+O que vai pra Lixeira continua ocupando espaço até ela ser esvaziada. Na **Visão geral**, o card **Lixeira** mostra quantos itens e quanto espaço ela ocupa, com o botão **"Esvaziar Lixeira…"** (também em **Arquivo → Esvaziar Lixeira…**, ⇧⌘⌫).
+
+A janela de confirmação consulta o Finder, mostra itens e tamanho e avisa que a ação é irreversível e inclui tudo o que está na Lixeira, até o que você apagou fora do Disk Janitor. Quem apaga é o Finder, como em Finder → Esvaziar Lixeira. Se a Lixeira mudar enquanto a janela está aberta, o app não esvazia e pede pra conferir de novo.
+
+### 8. Se se arrepender
+Abra a **Lixeira** do macOS → botão direito no item → **Colocar de volta**. Funciona pra qualquer coisa que o app tenha enviado pra Lixeira e que ela ainda não tenha sido esvaziada. Depois de esvaziar, não tem volta.
 
 ---
 
@@ -121,7 +134,7 @@ Abra a **Lixeira** do macOS → botão direito no item → **Colocar de volta**.
 | **Caches de browsers e apps** | Spotify, Arc, Chrome, Edge, Brave, Firefox, Opera GX, Camera Raw, Playwright, TypeScript, CloudKit + atualizações já baixadas de qualquer app (`~/Library/Caches/*.ShipIt` e `*-updater`, descobertas no scan) |
 | **Ferramentas de dev** | pnpm (store e cache), npm, Yarn, pip, Homebrew, Go build, CocoaPods, Gradle (`~/.gradle/caches`), `~/.cache`, Claude Code, Codex, Xcode (DerivedData e iOS DeviceSupport) |
 | **Relatórios de crash** | Dumps do Crashpad de qualquer app (`~/Library/Application Support/**/Crashpad/{pending,completed,new}`, `~/Library/Caches/*/Crashpad`) e `~/Library/Logs/DiagnosticReports`. Com 500+ relatórios num app, a nota avisa de possível **loop de crash** |
-| **Docker** | Info sobre `Docker.raw` (sparse) + estimativa de `docker system prune -a --volumes` |
+| **Docker** | Info sobre `Docker.raw` (sparse) + estimativa de `docker system prune -a --volumes`. O prune apaga de vez (não passa pela Lixeira) e só aparece com o Docker Desktop rodando |
 | **Wallpapers dinâmicos** | Vídeos aerials em `~/Library/Application Support/com.apple.wallpaper/aerials/videos` — **preserva o wallpaper ativo** |
 
 ### 🟡 Caution — pode invalidar sessão local ou cache offline
@@ -136,8 +149,8 @@ Abra a **Lixeira** do macOS → botão direito no item → **Colocar de volta**.
 ### 🔴 Review — envolve arquivos pessoais, revisar item a item
 | Categoria | O que faz |
 |---|---|
-| **Apps não abertos há tempos** | `/Applications/*.app` sem uso há mais de 180 dias (via `mdls -name kMDItemLastUsedDate`) |
-| **Restos de apps removidos** | Entradas em `~/Library/{Application Support, Caches, Containers, Group Containers, Preferences, Saved Application State, HTTPStorages, WebKit, Cookies, LaunchAgents}` cujo bundle id / nome não casa com nenhum `.app` instalado (descobertos via `mdfind` + `/Applications`, `~/Applications`, `/System/Applications`; `CFBundleIdentifier`/`CFBundleName` lidos do `Info.plist`). Ignora namespace `com.apple.*`; Launch Agents só entram se o programa apontado não existe mais. Helpers de apps instalados podem aparecer — por isso é review. |
+| **Apps não abertos há tempos** | `/Applications/*.app` sem uso há mais de 180 dias (data de último uso do Spotlight, `kMDItemLastUsedDate`) |
+| **Restos de apps removidos** | Entradas em `~/Library/{Application Support, Caches, Containers, Group Containers, Preferences, Saved Application State, HTTPStorages, WebKit, Cookies, LaunchAgents}` cujo bundle id / nome não casa com nenhum `.app` instalado (descobertos via `mdfind` + `/Applications`, `~/Applications`, `/System/Applications`; `CFBundleIdentifier`/`CFBundleName` lidos do `Info.plist`). Ignora namespace `com.apple.*` e os dados do próprio Disk Janitor; Launch Agents só entram se o programa apontado não existe mais. Helpers de apps instalados podem aparecer — por isso é review. |
 | **Arquivos grandes** | Top 30 arquivos > 500 MB no `$HOME` (via `mdfind`), excluindo `node_modules/`, `.git/`, envs virtuais, bundles (`*.app`, `*.photoslibrary`, etc.), `Library/Containers/com.docker.docker/`, `Library/CloudStorage/` e tudo que já aparece em outra categoria (pastas de cache, instaladores antigos de `~/Downloads`, backup do WhatsApp no iCloud — mandar esse pra Lixeira apagaria o backup do iCloud) |
 
 ---
@@ -146,18 +159,20 @@ Abra a **Lixeira** do macOS → botão direito no item → **Colocar de volta**.
 
 Cinco garantias, aplicadas em **todo** delete:
 
-1. **Whitelist de paths** — só `$HOME`, `/Applications`, `/opt/homebrew`. Fora disso, `assertAllowed()` nega.
-2. **Nunca `rm -rf`** — só `shell.trashItem` (nativo macOS). Sempre restaurável.
-3. **`execFile`, nunca `exec`** — args como array, zero interpolação em shell (sem risco de injection).
-4. **Re-scan antes de limpar** — o cleaner re-executa o scan antes de agir. Renderer só envia IDs, nunca dados stale.
-5. **Preview obrigatório na UI** — nenhum botão dispara clean sem passar pelo `PreviewDialog`.
+1. **Whitelist de paths** — só `$HOME`, `/Applications`, `/opt/homebrew`. Fora disso, `assertAllowed()` nega. Antes de mover, o caminho real da pasta-mãe também é conferido, então um symlink não leva pra fora da whitelist.
+2. **Nunca `rm -rf`** — só `FileManager.trashItem` (nativo macOS), via `trashPath()`/`trashChildren()`. Sempre restaurável.
+3. **Processos sem shell** — `Process` com executável + array de argumentos (`run()` em `Infra/Shell.swift`), zero interpolação (sem risco de injection).
+4. **Re-scan antes de limpar** — o cleaner re-executa o scan antes de agir. A UI só envia IDs, nunca dados stale.
+5. **Confirmação obrigatória na UI** — nada limpa sem passar pelo `PreviewSheet`, e nada esvazia a Lixeira sem passar pelo `EmptyTrashSheet`.
 
 Extras:
+- Esvaziar a Lixeira é a única ação irreversível e mora num lugar só (`permanentlyEmptyTrash(confirmed:)`): quem apaga é o Finder, e só se a Lixeira ainda tiver exatamente o que você confirmou
 - Docker.raw marcado `cleanable: false` (é sparse — não faz sentido "deletar") e fora dos totais
-- Finder, Quick Look e listagem de pasta também passam por `assertAllowed()`
+- Finder, Quick Look e listagem de pasta passam por `resolveAllowed()` (resolve symlinks e confere a whitelist)
 - Se o plist do wallpaper estiver ilegível, ou indicar um aerial ativo que não dá pra identificar, o cleaner preserva **tudo** por precaução
 - Limpezas parciais (caches Electron, relatórios de crash, wallpapers) removem exatamente os caminhos que o scan listou — nada além do que o preview mostra
 - Apps abertos são detectados com `lsof` + `ps` (só leitura) a cada scan; o aviso não bloqueia a limpeza, só deixa claro o risco
+- A pasta do próprio app (`~/Library/Application Support/disk-janitor`, com o histórico) nunca aparece como resto de app removido
 - History log é best-effort — falha nele não aborta cleanup nem afeta bytes liberados reportados
 
 ---
@@ -171,82 +186,78 @@ Extras:
 ```bash
 git clone <repo>
 cd disk-janitor
-pnpm install
+swift build
 ```
 
-### Scripts
+### Comandos
 
 | Comando | O que faz |
 |---|---|
-| `pnpm dev` | Dev com HMR. Renderer recarrega ao salvar; main/preload rebuildam auto. |
-| `pnpm typecheck` | `tsc --noEmit` em main+preload e renderer. |
-| `pnpm build` | electron-vite build (gera `out/`, sem empacotar). |
-| `pnpm dist` | Build + `electron-builder --mac --arm64 --dir` → `.app`. |
+| `swift build` | Compila em debug. Faz o papel de typecheck. |
+| `swift run DiskJanitor` | Abre o app direto do build, sem empacotar. |
+| `scripts/setup-signing.sh` | Cria o certificado local que assina o app (uma vez por Mac). |
+| `scripts/build-app.sh` | Build release + monta e assina `build/Disk Janitor.app`. |
+| `scripts/install.sh` | Roda o build-app, troca o app de `/Applications` (o antigo vai pra Lixeira) e abre. |
 
 ### Fluxo — depois de alterar código
 
-**Iterando (várias mudanças por minuto):**
+**Iterando:**
 ```bash
-pnpm dev   # HMR renderer, rebuild auto main/preload
+swift run DiskJanitor   # sem hot reload: feche com ⌘Q e rode de novo
 ```
-Se o main não pegar: `pkill -f "electron-vite.js dev" ; pkill -f "disk-janitor.*Electron" && pnpm dev`
 
 **Refletir no app instalado em `/Applications/`:**
 ```bash
-pkill -f "Disk Janitor"
-pnpm dist
-codesign --deep --force --sign - "dist/mac-arm64/Disk Janitor.app"
-ditto "dist/mac-arm64/Disk Janitor.app" "/Applications/Disk Janitor.app"
-open "/Applications/Disk Janitor.app"
+scripts/install.sh
 ```
 
 Alias sugerido pro `~/.zshrc`:
 ```bash
-alias dj-update='cd ~/disk-janitor && pkill -f "Disk Janitor"; pnpm dist && codesign --deep --force --sign - "dist/mac-arm64/Disk Janitor.app" && ditto "dist/mac-arm64/Disk Janitor.app" "/Applications/Disk Janitor.app" && open "/Applications/Disk Janitor.app"'
+alias dj-update='~/disk-janitor/scripts/install.sh'
 ```
 
 ### Arquitetura
 
-**Processo principal (Node) ↔ preload (bridge) ↔ renderer (React)**, com contratos Zod compartilhados.
+App SwiftUI de um processo só, montado pelo SwiftPM (sem projeto Xcode). O `.app` é montado por `scripts/build-app.sh` a partir do executável, de `resources/Info.plist` e de `resources/icon.icns`.
 
 ```
-src/
-├── main/                # processo Node do Electron
-│   ├── index.ts         # bootstrap + BrowserWindow + dock icon
-│   ├── ipc/             # handlers via ipcMain.handle
-│   ├── domain/          # TS puro (categorias, scanner, cleaner, safety, trash, history)
-│   └── infra/           # bordas de sistema (shell, df, du, docker, mdfind, mdls, plutil, lsof, ps)
-├── preload/bridge.ts    # API tipada via contextBridge
-├── shared/              # Zod schemas (fonte de verdade)
-└── renderer/            # UI React (views, components, store Zustand, hooks)
+Sources/DiskJanitor/
+├── App/        # @main, janela e menus
+├── Shared/     # Models.swift — tipos usados pelo domínio e pela UI (fonte de verdade)
+├── Domain/     # regras: categorias, scanner, cleaner, safety, trash, histórico
+├── Infra/      # bordas de sistema: Process, POSIX, du, df, lsof, ps, Spotlight, plist, docker, brctl, Finder
+└── UI/
+    ├── Store/       # estado @Observable no main actor (scans, seleção, toasts)
+    ├── Views/       # telas: barra lateral, visão geral, categoria, histórico
+    ├── Components/  # tabela de itens, preview, confirmação da Lixeira, gauges, badges
+    └── Lib/         # formatação (bytes, datas, caminhos)
 ```
 
 **Princípios:**
-- **IPC como contrato**: `shared/ipc-contract.ts` é fonte de verdade. Se mudar, TS quebra os dois lados.
-- **`domain/` é puro TS.** Nenhum import de Electron/fs/child_process. I/O vai em `infra/`.
-- **Feature-first no renderer.** Componentes shadcn em `components/ui/` (copiados, não instalados via CLI).
-- **Sem `utils.ts`.** Cada função mora perto do domínio dela.
+- **`Shared/Models.swift` é a fonte de verdade.** Domínio e UI usam os mesmos structs; nunca duplique tipos.
+- **Regras em `Domain/`, sistema em `Infra/`.** Nada de SwiftUI/AppKit no domínio; processos, POSIX, Spotlight e Apple Events ficam em `Infra/`.
+- **Escanear e limpar só pelo `ScanStore`.** As views leem o estado `@Observable` e chamam o store; nenhuma view chama `cleanCategory` ou esvazia a Lixeira direto.
+- **Sem `Utils.swift`.** Cada função mora perto do domínio dela.
 - **Sem comentários explicando O QUE o código faz.** Nomes claros fazem isso.
 
 ### Adicionar uma categoria
 
-Único extension point: `src/main/domain/categories.ts`. Não precisa mexer em UI, IPC ou preload.
+Único extension point: `Sources/DiskJanitor/Domain/Categories.swift`. Não precisa mexer na UI.
 
 Passo a passo:
-1. (Opcional) Adicione scanner em `src/main/infra/<nome>.ts`
-2. Importe em `categories.ts`
-3. Adicione ao array `CATEGORIES`:
-   ```ts
-   {
-     meta: { id, label, description, tier, icon },
-     scan: () => scanFn(),
-     cleanItem: (item) => trashChildren(item.path),  // ou trashPath / custom
-   }
+1. (Opcional) Adicione o scanner em `Sources/DiskJanitor/Infra/<Nome>.swift`
+2. Adicione ao array `categories`:
+   ```swift
+   Category(
+       meta: CategoryMeta(id: "minha-categoria", label: "Nome em pt-BR", description: "…", tier: .safe, icon: "globe"),
+       scan: { await measureTargets(meusTargets) },
+       cleanItem: { try await cleanChildren($0) }  // ou trashPath / estratégia própria
+   )
    ```
-4. Se ícone novo, adicione ao map `ICONS` em `components/CategoryRow.tsx`
-5. `pnpm typecheck` + restart `pnpm dev`
+3. Se o ícone for novo, mapeie a chave pra um SF Symbol no dict `icons` de `UI/Components/CategoryRow.swift`
+4. `swift build` + `swift run DiskJanitor`
 
-**Regras não-negociáveis** (ver `CLAUDE.md`): sempre `trashPath`/`trashChildren`, nunca `fs.unlink`/`rm`. Sempre `execFile` via `infra/shell.ts`.
+**Regras não-negociáveis** (ver `CLAUDE.md`): sempre `trashPath`/`trashChildren`, nunca `removeItem`/`rm`. Processos só via `run()`/`tryRun()` de `Infra/Shell.swift`.
 
 </details>
 
@@ -255,14 +266,14 @@ Passo a passo:
 ## Tech stack
 
 <table>
-  <tr><td><b>Runtime</b></td><td>Electron 34 · electron-vite 3 · Node 24 · pnpm 10</td></tr>
-  <tr><td><b>UI</b></td><td>React 19 · TypeScript 5.7 · Tailwind 3.4 · shadcn primitives (Radix) · Sonner · Lucide</td></tr>
-  <tr><td><b>State</b></td><td>Zustand 5</td></tr>
-  <tr><td><b>Contratos</b></td><td>Zod 3</td></tr>
-  <tr><td><b>Packaging</b></td><td>electron-builder 26 (ad-hoc signed)</td></tr>
+  <tr><td><b>Linguagem</b></td><td>Swift 6 (modo de linguagem Swift 5) · SwiftPM · Command Line Tools, sem Xcode</td></tr>
+  <tr><td><b>UI</b></td><td>SwiftUI · Observation · AppKit (NSSearchField, NSWorkspace) · Quick Look · SF Symbols</td></tr>
+  <tr><td><b>Sistema</b></td><td>POSIX (stat, readdir, realpath) · Spotlight (MDItem, mdfind) · Apple Events pro Finder (osascript)</td></tr>
+  <tr><td><b>Dependências</b></td><td>Nenhuma</td></tr>
+  <tr><td><b>Packaging</b></td><td><code>scripts/build-app.sh</code> (assinado com certificado local)</td></tr>
 </table>
 
-**Tamanhos:** main ~27 KB · preload ~3 KB · renderer ~880 KB · `.app` ~271 MB (Electron runtime).
+**Tamanho:** `.app` ~4,4 MB.
 
 ---
 
@@ -277,6 +288,8 @@ Passo a passo:
 - ✅ Envio pra Lixeira (nunca `rm -rf`)
 - ✅ History log persistente
 - ✅ Logo + ícone + packaging + instalação em `/Applications`
+- ✅ Reescrito em Swift nativo (SwiftUI): `.app` de ~4 MB em vez de ~271 MB, scan completo cerca de 2× mais rápido
+- ✅ Esvaziar a Lixeira pelo app (via Finder, com confirmação)
 
 **Poderia vir depois**
 - [ ] Time Machine snapshots locais (precisa `sudo` interativo)

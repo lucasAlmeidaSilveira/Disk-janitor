@@ -4,67 +4,68 @@ Instruções específicas deste projeto. Leia primeiro `README.md` pra visão ge
 
 ## Contexto rápido
 
-Electron 34 + React 19 + TS 5.7. macOS-only. Ferramenta pessoal — sem plans de distribuição pública. Stack completa em `README.md`.
+App nativo SwiftUI, macOS 14+ em Apple Silicon. Toolchain Swift 6 em modo de linguagem Swift 5, SwiftPM puro: sem projeto Xcode, só as Command Line Tools. Ferramenta pessoal — sem planos de distribuição pública. Stack completa em `README.md`.
 
 ## Comandos principais
 
 | Ação | Comando |
 |---|---|
-| Dev com HMR | `pnpm dev` |
-| Typecheck (main + renderer) | `pnpm typecheck` |
-| Build (sem empacotar) | `pnpm build` |
-| Empacotar `.app` | `pnpm dist` |
-| Instalar/atualizar em /Applications | ver README §"Fluxo de trabalho" |
+| Compilar (serve de typecheck) | `swift build` |
+| Rodar sem empacotar | `swift run DiskJanitor` |
+| Criar o certificado que assina o app (uma vez por Mac) | `scripts/setup-signing.sh` |
+| Empacotar `build/Disk Janitor.app` | `scripts/build-app.sh` |
+| Instalar/atualizar em /Applications | `scripts/install.sh` |
 
-**Antes de empacotar**, mate o app se estiver aberto: `pkill -f "Disk Janitor"`.
+`scripts/install.sh` fecha o app aberto, manda o `.app` antigo pra Lixeira, copia o novo e abre.
 
 ## Regras não-negociáveis (safety)
 
 Este app deleta arquivos do usuário. Violar qualquer regra abaixo é bug crítico:
 
-1. **Nunca use `fs.unlink`, `fs.rm`, `rimraf`, ou `rm` via shell.** Use `trashPath()` ou `trashChildren()` de `src/main/domain/trash.ts` — vai pra Lixeira, restaurável.
-2. **Nunca ignore `assertAllowed()`.** Antes de qualquer trash, valide o path via `src/main/domain/safety.ts` (whitelist: `$HOME`, `/Applications`, `/opt/homebrew`).
-3. **`execFile`, nunca `exec`.** Args como array, nunca interpole strings em shell. Ver `src/main/infra/shell.ts`.
-4. **Re-scan antes de limpar.** `cleaner.ts` chama `scanCategory()` antes de agir. Renderer só envia `itemIds`. Não confie em dados stale.
-5. **Preview obrigatório no fluxo de UI.** Nenhum botão dispara `cleanCategory` sem passar pelo `PreviewDialog`.
+1. **Nunca use `FileManager.removeItem`, `unlink`, `rmdir` nem `rm` via processo.** Use `trashPath()` ou `trashChildren()` de `Sources/DiskJanitor/Domain/Trash.swift` — vai pra Lixeira, restaurável. A única operação irreversível é esvaziar a Lixeira, e ela só existe em `permanentlyEmptyTrash(confirmed:)` (mesmo arquivo): quem apaga é o Finder, e só se a Lixeira ainda tiver exatamente o que a pessoa confirmou.
+2. **Nunca ignore `assertAllowed()`.** Antes de qualquer trash, valide o path via `Domain/Safety.swift` (whitelist: `$HOME`, `/Applications`, `/opt/homebrew`). Pra revelar no Finder, abrir no Quick Look ou listar uma pasta, use `resolveAllowed()`, que resolve symlinks antes de validar.
+3. **Processos só via `run()`/`tryRun()` de `Infra/Shell.swift`.** Executável + array de argumentos; nunca `/bin/sh -c`, nunca linha de comando montada com string. AppleScript só como constante no código, nunca interpolado.
+4. **Re-scan antes de limpar.** `cleanCategory()` em `Domain/Cleaner.swift` chama `scanCategory()` antes de agir e só toca nos ids pedidos que ainda existem. A UI só envia ids. Não confie em dados stale.
+5. **Confirmação obrigatória no fluxo de UI.** Nada chama `store.clean` sem passar pelo `PreviewSheet`, e nada chama `store.emptyTrash` sem passar pelo `EmptyTrashSheet`.
 
 ## Extensão: adicionar categoria
 
-Único ponto de extensão: `src/main/domain/categories.ts`. Não precisa mexer em UI, IPC ou preload. Ver README §"Estender". Se a categoria precisa de infra nova (ex.: parsear um formato de arquivo), coloque em `src/main/infra/<nome>.ts` — não polua `domain/`.
+Único ponto de extensão: `Sources/DiskJanitor/Domain/Categories.swift`. Não precisa mexer na UI. Ver README §"Adicionar uma categoria". Se a categoria precisa de infra nova (ex.: parsear um formato de arquivo, chamar uma ferramenta), coloque em `Sources/DiskJanitor/Infra/<Nome>.swift` — não polua `Domain/`.
 
 ## Arquitetura — regras
 
-- **`domain/` é puro TypeScript.** Nenhum import de `electron`, `child_process`, `fs`, `path` nativo. Toda I/O vai em `infra/` e é chamada pelo domínio via injeção implícita (ex.: `trash.ts` importa `shell.trashItem` — a exceção justificada porque trash é uma primitiva de segurança).
-- **`shared/ipc-contract.ts` é a fonte de verdade.** Se mudar um schema Zod, TS quebra os dois lados automaticamente — corrija ambos. Nunca duplique tipos em main ou renderer.
-- **Renderer é feature-first.** `views/`, `components/`, `store/`, `hooks/`, `lib/` — não organize por tipo técnico. Componentes shadcn em `components/ui/` (copiados, não instalados via CLI).
-- **Nunca crie `utils.ts`.** Cada função mora perto do domínio dela. Exceção: `renderer/lib/utils.ts` só pra `cn()` (padrão shadcn).
+- **`Domain/` guarda as regras; `Infra/` fala com o sistema.** Nada de SwiftUI/AppKit no domínio. `Process`, POSIX, Spotlight, plist e Apple Events ficam em `Infra/`, e o domínio chama essas funções. Exceções justificadas: `Trash.swift` usa `FileManager.trashItem` direto, porque mover pra Lixeira é a primitiva de segurança, e `History.swift` lê e grava o próprio `history.jsonl`.
+- **`Shared/Models.swift` é a fonte de verdade dos tipos.** Domínio e UI usam os mesmos structs. Nunca duplique tipos entre camadas.
+- **Estado da UI em `UI/Store/`** (`@Observable` no main actor). Views em `UI/Views/`, peças reutilizáveis em `UI/Components/`, formatação em `UI/Lib/`. Não organize por tipo técnico.
+- **Nunca crie `Utils.swift`.** Cada função mora perto do domínio dela.
 
 ## Estilo de código
 
 - **Sem comentários que explicam O QUE o código faz.** Nomes claros fazem isso. Só comente WHY não-óbvio (workaround, invariante escondida).
-- **Não adicione JSDoc por padrão.** Só em APIs públicas de biblioteca — não é o caso aqui.
-- **Zod defaults**: use `.default(true)` pra campos opcionais com fallback. Não crie helpers de "hidrate".
-- **Não adicione error handling defensivo em código interno.** Só valide em boundaries (IPC entrada, comando de shell parsing). Confie em invariants dentro do domínio.
+- **Não adicione doc comments (`///`) por padrão.** Só em APIs públicas de biblioteca — não é o caso aqui.
+- **Defaults nos próprios tipos**: valor padrão na propriedade do struct (`var cleanable = true`). Não crie helpers de "hidratar".
+- **Não adicione error handling defensivo em código interno.** Só valide em boundaries (saída de processo, plist, JSON do histórico). Confie em invariants dentro do domínio.
 
 ## Coisas a evitar
 
-- Adicionar dependência sem consultar. Stack já tá dimensionada.
+- Adicionar dependência (pacote SwiftPM) sem consultar. A stack não usa nenhuma.
 - Feature flags, "backwards-compat", ou código morto marcado com `// removed`. Delete de vez.
-- Wrappers "utils" pra `fs`, `path`, etc. Use a stdlib direto.
-- Testes E2E via Playwright/Puppeteer no repo — se precisar validar, teste na mão em `pnpm dev`.
+- Wrappers "utils" pra `FileManager`, POSIX etc. Use a API direto.
+- Testes de UI automatizados no repo — se precisar validar, teste na mão com `swift run DiskJanitor`.
 - Refatorar de raspa sem motivo. Se três linhas parecidas não incomodam, deixa.
 
 ## Antes de considerar "pronto"
 
-1. `pnpm typecheck` — zero erros
-2. `pnpm build` — passa
-3. Se mudou main/preload, reinicie `pnpm dev` pra confirmar que carrega
+1. `swift build` — zero erros e zero warnings
+2. `scripts/build-app.sh` — passa
+3. Se mudou UI, abra com `swift run DiskJanitor` (ou instale) e confira na mão
 4. Se mudou lógica de limpeza, teste com **um item pequeno** primeiro (Lixeira permite reverter)
-5. Se mudou o IPC contract, confirme que main **e** renderer compilam
+5. Nunca teste "Esvaziar Lixeira" de verdade sem a pessoa pedir — é irreversível
 
 ## Convenções específicas
 
-- **Idioma da UI**: pt-BR. Labels, tooltips, toasts, notas de categoria — tudo em português. Código e comentários (se houver) em inglês.
-- **Ícones**: `lucide-react` — sempre. Adicione ao map `ICONS` em `CategoryRow.tsx` se for pra lista de categorias.
-- **Toasts**: `sonner` — `toast.success/error/info`. Já configurado em `App.tsx`.
-- **Diálogos**: sempre via `components/ui/dialog.tsx` (Radix). Nunca `<dialog>` HTML ou modal custom.
+- **Idioma da UI**: pt-BR. Labels, tooltips, toasts, notas de categoria, textos de permissão no `Info.plist` — tudo em português. Código e comentários (se houver) em inglês.
+- **Ícones**: SF Symbols — sempre. A categoria declara uma chave em `icon:`; mapeie a chave no dict `icons` de `UI/Components/CategoryRow.swift`.
+- **Toasts**: `ToastCenter` (`toasts.success/error`), já injetado no environment pelo `DiskJanitorApp`.
+- **Diálogos**: sempre `.sheet` do SwiftUI. Nunca `NSAlert` nem janela custom.
+- **Permissões (TCC)**: os textos ficam em `resources/Info.plist`. O app é sempre assinado com o certificado local "Disk Janitor Local Signing" (criado por `scripts/setup-signing.sh`), e as permissões concedidas (Acesso Total ao Disco, Finder) ficam amarradas a ele. Nunca volte para assinatura ad-hoc nem recrie o certificado sem avisar: as permissões se perdem. O setup mexe nas Chaves e na confiança de certificados — só rode com aprovação explícita da pessoa.

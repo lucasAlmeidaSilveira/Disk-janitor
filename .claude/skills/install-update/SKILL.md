@@ -1,49 +1,46 @@
 ---
 name: install-update
-description: Rebuilds and reinstalls the Disk Janitor .app into /Applications/. TRIGGER when the user asks to "update the installed app", "reinstall", "atualizar o app", or wants their code changes reflected in the app launched from Launchpad/Spotlight. Not for iterating (use `pnpm dev` for that).
+description: Rebuilds and reinstalls the Disk Janitor .app into /Applications/. TRIGGER when the user asks to "update the installed app", "reinstall", "atualizar o app", or wants their code changes reflected in the app launched from Launchpad/Spotlight. Not for iterating (use `swift run DiskJanitor` for that).
 ---
 
 # Update installed Disk Janitor.app
 
-This runs the full pipeline: kill running instance → build → sign → deploy.
+This runs the full pipeline: build → assemble and sign → quit the running app → swap the installed copy → open.
 
 ## Preflight
 
 1. Confirm you're at `~/disk-janitor`. If not, `cd` there first.
-2. Ask the user to save any in-progress work (the app will close mid-flow).
+2. Ask the user to finish any cleanup in progress (the app will be closed).
 
 ## Run
 
 ```bash
 cd ~/disk-janitor
-pkill -f "Disk Janitor" 2>/dev/null ; sleep 1
-pnpm dist
-codesign --deep --force --sign - "dist/mac-arm64/Disk Janitor.app"
-ditto "dist/mac-arm64/Disk Janitor.app" "/Applications/Disk Janitor.app"
-open "/Applications/Disk Janitor.app"
+scripts/install.sh
 ```
 
-Step by step:
+What the script does:
 
-1. **`pkill`** — closes any running instance (the app was running from `/Applications/`, needs to be closed to overwrite).
-2. **`pnpm dist`** — runs `pnpm build` (electron-vite) then `electron-builder --mac --arm64 --dir` → produces `dist/mac-arm64/Disk Janitor.app`.
-3. **`codesign --deep --force --sign -`** — ad-hoc signature. **Required on Apple Silicon** or the .app fails to launch with "damaged" error. electron-builder doesn't do this automatically when `identity: null`.
-4. **`ditto`** — macOS-safe recursive copy (better than `cp -R` for preserving metadata/attrs). Overwrites the previous install.
-5. **`open`** — verifies the new binary launches.
+1. **`scripts/build-app.sh`** — `swift build -c release --arch arm64`, then assembles `build/Disk Janitor.app` (executable, `resources/Info.plist`, `resources/icon.icns` as `AppIcon.icns`) and signs it with the local "Disk Janitor Local Signing" certificate. **A signature is required on Apple Silicon**, and this one stays the same across builds, so the permissions macOS granted (Full Disk Access, Finder automation) keep working.
+2. **`pkill`** — quits the running copy from `/Applications/` and waits for it to exit.
+3. **`trash`** — moves the old `/Applications/Disk Janitor.app` to the Trash (never `rm`).
+4. **`ditto`** — copies the new bundle into `/Applications/`.
+5. **`open`** — launches the new build.
 
 ## Verify
 
-- Dock icon should be Disk Janitor's blue ring (no white halo — dev-mode artifact).
-- Window should reflect any UI changes.
-- If launched from Spotlight or Launchpad after this, will use the new binary.
+- `pgrep -fl "Disk Janitor.app"` shows `/Applications/Disk Janitor.app/Contents/MacOS/DiskJanitor`.
+- `codesign -d -r- "/Applications/Disk Janitor.app"` shows `certificate leaf = H"…"` (not `cdhash`).
+- The window reflects the UI changes. Launching from Spotlight or Launchpad uses the new binary.
 
 ## When it fails
 
-- **"cannot verify developer" from Gatekeeper**: only happens if the .app was AirDropped/downloaded. Since it was built locally, no quarantine attribute. If it does happen: `xattr -dr com.apple.quarantine "/Applications/Disk Janitor.app"`.
-- **`pnpm dist` fails on typecheck**: run `pnpm typecheck` first and fix errors.
-- **`.app` won't launch**: check `codesign -dv "/Applications/Disk Janitor.app"` — should say `Signature=adhoc`. If not, re-run the codesign step.
+- **Build errors**: run `swift build` and fix them first.
+- **"cannot verify developer" from Gatekeeper**: only happens if the .app was AirDropped/downloaded. A local build has no quarantine attribute. If it does happen: `xattr -dr com.apple.quarantine "/Applications/Disk Janitor.app"`.
+- **"falta o certificado \"Disk Janitor Local Signing\""**: the one-time setup hasn't run on this Mac. It changes the keychain and certificate trust settings and shows password dialogs, so ask the user before running `scripts/setup-signing.sh`.
+- **macOS asks for permissions again after a reinstall**: check `codesign -d -r-` on the installed app. If it shows `cdhash`, the build was signed ad-hoc; if the certificate was recreated, the user has to grant Full Disk Access again.
 
 ## Report back
 
-- Show the size of the deployed `.app` (`du -sh`)
-- Confirm process is running (`ps aux | grep "Disk Janitor" | grep -v grep | wc -l` should be ≥1)
+- Show the size of the deployed `.app` (`du -sh "/Applications/Disk Janitor.app"`)
+- Confirm the process is running
