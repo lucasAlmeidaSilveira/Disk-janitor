@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>pt-BR</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>pt-BR</string>
+	</array>
+	<key>CFBundleDisplayName</key>
+	<string>Disk Janitor</string>
+	<key>CFBundleExecutable</key>
+	<string>DiskJanitor</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.lucassh.diskjanitor</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>Disk Janitor</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.2.0</string>
+	<key>CFBundleVersion</key>
+	<string>0.2.0</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.utilities</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>O Disk Janitor pede ao Finder para medir e esvaziar a Lixeira.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>O Disk Janitor mede arquivos grandes e node_modules parados na Mesa para você revisar. Nada é apagado sem sua confirmação.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>O Disk Janitor mede arquivos grandes e node_modules parados em Documentos para você revisar. Nada é apagado sem sua confirmação.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>O Disk Janitor lista instaladores antigos, arquivos grandes e node_modules parados em Downloads para você revisar. Nada é apagado sem sua confirmação.</string>
+</dict>
+</plist>

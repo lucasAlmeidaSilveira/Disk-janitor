@@ -1,10 +1,7 @@
-# Dependencies
-node_modules
-.pnpm-store
-
 # Build output
-out
-dist
+.build
+.swiftpm
+build
 
 # Icon intermediate (icon.svg is source; icon.png/.icns are checked in for build)
 resources/icon.iconset
@@ -14,8 +11,6 @@ resources/icon.iconset
 
 # Logs
 *.log
-npm-debug.log*
-pnpm-debug.log*
 
 # Env / secrets
 .env
@@ -32,3 +27,4 @@ pnpm-debug.log*
 .claude/settings.local.json
 .claude/logs
 .claude/history
+.claude/settings.json
