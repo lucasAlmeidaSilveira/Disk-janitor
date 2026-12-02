@@ -15,6 +15,10 @@
   <img alt="Status" src="https://img.shields.io/badge/status-personal%20project-blueviolet" />
 </p>
 
+<p align="center">
+  <a href="https://github.com/lucasAlmeidaSilveira/Disk-janitor/releases/latest"><b>Baixar a última versão</b></a>
+</p>
+
 ---
 
 ## Sumário
@@ -48,24 +52,32 @@ Resolve o problema clássico de "onde foi meu espaço em disco?" e permite limpa
 
 ## Instalar
 
-### Opção A — Build local (recomendado)
+### Opção A — Baixar o app pronto
+
+**Requisitos:** macOS 14 (Sonoma) ou mais novo, em Mac com Apple Silicon.
+
+1. Baixe o `.zip` da [última versão](https://github.com/lucasAlmeidaSilveira/Disk-janitor/releases/latest), abra pra descompactar e arraste o **Disk Janitor** pra pasta **Aplicativos**.
+2. Abra o app. Na primeira vez o macOS bloqueia, porque o app é assinado com um certificado próprio e não é notarizado pela Apple. Feche o aviso sem mandar o app pra Lixeira.
+3. Em Ajustes do Sistema → Privacidade e Segurança, role até **Segurança** e clique em **Abrir Mesmo Assim** ao lado do Disk Janitor. Confirme com sua senha.
+
+O bloqueio volta a cada versão nova baixada. Pelo Terminal, dá pra liberar o app antes de abrir:
+
+```bash
+xattr -dr com.apple.quarantine "/Applications/Disk Janitor.app"
+```
+
+### Opção B — Compilar no seu Mac
 
 **Requisitos:** macOS 14 (Sonoma)+ em Apple Silicon e as Command Line Tools da Apple com Swift 6 (`xcode-select --install`). Não precisa do Xcode.
 
 ```bash
-git clone https://github.com/<seu-user>/disk-janitor.git
+git clone https://github.com/lucasAlmeidaSilveira/Disk-janitor.git disk-janitor
 cd disk-janitor
 scripts/setup-signing.sh   # uma vez por Mac
 scripts/install.sh
 ```
 
 `setup-signing.sh` cria nas suas Chaves um certificado local, "Disk Janitor Local Signing", usado só pra assinar o app. O macOS pede sua senha duas vezes: pra confiar no certificado e pra liberar o `codesign` (escolha "Sempre Permitir"). `install.sh` compila em release, monta `build/Disk Janitor.app`, assina com esse certificado, fecha o app se estiver aberto, manda a versão antiga de `/Applications` pra Lixeira, copia a nova e abre.
-
-### Opção B — `.app` pronto
-
-Arraste `Disk Janitor.app` pra `/Applications/` e abra pelo Launchpad ou Spotlight.
-
-**Primeira abertura**: se o macOS reclamar de "desenvolvedor não verificado" (Gatekeeper), clique direito no app → **Abrir** → confirmar. Só precisa uma vez.
 
 ### Permissões
 
@@ -198,6 +210,7 @@ swift build
 | `scripts/setup-signing.sh` | Cria o certificado local que assina o app (uma vez por Mac). |
 | `scripts/build-app.sh` | Build release + monta e assina `build/Disk Janitor.app`. |
 | `scripts/install.sh` | Roda o build-app, troca o app de `/Applications` (o antigo vai pra Lixeira) e abre. |
+| `scripts/release.sh <notas.md>` | Publica o `.zip` do app nas Releases do GitHub, com a versão de `resources/Info.plist`. O código do app precisa já estar no GitHub. |
 
 ### Fluxo — depois de alterar código
 
@@ -270,7 +283,7 @@ Passo a passo:
   <tr><td><b>UI</b></td><td>SwiftUI · Observation · AppKit (NSSearchField, NSWorkspace) · Quick Look · SF Symbols</td></tr>
   <tr><td><b>Sistema</b></td><td>POSIX (stat, readdir, realpath) · Spotlight (MDItem, mdfind) · Apple Events pro Finder (osascript)</td></tr>
   <tr><td><b>Dependências</b></td><td>Nenhuma</td></tr>
-  <tr><td><b>Packaging</b></td><td><code>scripts/build-app.sh</code> (assinado com certificado local)</td></tr>
+  <tr><td><b>Packaging</b></td><td><code>scripts/build-app.sh</code> (assinado com certificado local) · <code>.zip</code> nas Releases do GitHub (<code>scripts/release.sh</code>)</td></tr>
 </table>
 
 **Tamanho:** `.app` ~4,4 MB.
@@ -290,6 +303,7 @@ Passo a passo:
 - ✅ Logo + ícone + packaging + instalação em `/Applications`
 - ✅ Reescrito em Swift nativo (SwiftUI): `.app` de ~4 MB em vez de ~271 MB, scan completo cerca de 2× mais rápido
 - ✅ Esvaziar a Lixeira pelo app (via Finder, com confirmação)
+- ✅ Download direto pelas Releases do GitHub
 
 **Poderia vir depois**
 - [ ] Time Machine snapshots locais (precisa `sudo` interativo)

@@ -4,7 +4,7 @@ Instruções específicas deste projeto. Leia primeiro `README.md` pra visão ge
 
 ## Contexto rápido
 
-App nativo SwiftUI, macOS 14+ em Apple Silicon. Toolchain Swift 6 em modo de linguagem Swift 5, SwiftPM puro: sem projeto Xcode, só as Command Line Tools. Ferramenta pessoal — sem planos de distribuição pública. Stack completa em `README.md`.
+App nativo SwiftUI, macOS 14+ em Apple Silicon. Toolchain Swift 6 em modo de linguagem Swift 5, SwiftPM puro: sem projeto Xcode, só as Command Line Tools. Ferramenta pessoal; o `.app` é publicado nas Releases do GitHub, sem notarização da Apple. Stack completa em `README.md`.
 
 ## Comandos principais
 
@@ -15,6 +15,7 @@ App nativo SwiftUI, macOS 14+ em Apple Silicon. Toolchain Swift 6 em modo de lin
 | Criar o certificado que assina o app (uma vez por Mac) | `scripts/setup-signing.sh` |
 | Empacotar `build/Disk Janitor.app` | `scripts/build-app.sh` |
 | Instalar/atualizar em /Applications | `scripts/install.sh` |
+| Publicar o `.app` nas Releases do GitHub | `scripts/release.sh <notas.md>` |
 
 `scripts/install.sh` fecha o app aberto, manda o `.app` antigo pra Lixeira, copia o novo e abre.
 
@@ -68,4 +69,5 @@ Este app deleta arquivos do usuário. Violar qualquer regra abaixo é bug críti
 - **Ícones**: SF Symbols — sempre. A categoria declara uma chave em `icon:`; mapeie a chave no dict `icons` de `UI/Components/CategoryRow.swift`.
 - **Toasts**: `ToastCenter` (`toasts.success/error`), já injetado no environment pelo `DiskJanitorApp`.
 - **Diálogos**: sempre `.sheet` do SwiftUI. Nunca `NSAlert` nem janela custom.
+- **Releases**: `scripts/release.sh` publica a versão de `CFBundleShortVersionString` (`resources/Info.plist`) como tag do `origin/main`, e se recusa se o código do app local for diferente do que está lá. Suba esse número antes de uma versão nova. Publicar é público e imediato: só quando a pessoa pedir. Notas da versão em pt-BR, com os passos de instalação e do Gatekeeper.
 - **Permissões (TCC)**: os textos ficam em `resources/Info.plist`. O app é sempre assinado com o certificado local "Disk Janitor Local Signing" (criado por `scripts/setup-signing.sh`), e as permissões concedidas (Acesso Total ao Disco, Finder) ficam amarradas a ele. Nunca volte para assinatura ad-hoc nem recrie o certificado sem avisar: as permissões se perdem. O setup mexe nas Chaves e na confiança de certificados — só rode com aprovação explícita da pessoa.
